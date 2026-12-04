@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INTERLAB - Reporte de Servicio Técnico y Metrológico</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', Arial, sans-serif;
+      background-color: #eef2f6;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 860px;
+      margin: 20px auto 40px auto;
+      background: #ffffff;
+      padding: 24px 32px 28px 32px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+      border-radius: 6px;
+    }
+
+    .interlab-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11.5px;
+    }
+
+    .interlab-table th,
+    .interlab-table td {
+      border: 1px solid #333333;
+      padding: 3px 6px;
+      vertical-align: middle;
+    }
+
+    .section-header {
+      text-align: center;
+      font-weight: 700;
+      font-style: italic;
+      font-size: 12px;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      letter-spacing: 0.4px;
+    }
+
+    .sub-header {
+      text-align: left;
+      font-weight: 700;
+      font-style: italic;
+      font-size: 11.5px;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .field-label {
+      font-weight: 600;
+      white-space: nowrap;
+      color: #111827;
+    }
+
+    .field-input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      border-bottom: 1px dashed #cbd5e1;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11.5px;
+      color: #0f172a;
+      padding: 1px 3px;
+      outline: none;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .field-input:focus {
+      background-color: #eff6ff;
+      border-bottom-color: #2563eb;
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 22px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11px;
+      text-align: center;
+      color: #0f172a;
+      padding: 1px 2px;
+      outline: none;
+    }
+
+    .cell-input:focus {
+      background-color: #eff6ff;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+    }
+
+    .area-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11.5px;
+      color: #0f172a;
+      padding: 4px;
+      outline: none;
+      resize: vertical;
+    }
+
+    .area-input:focus {
+      background-color: #eff6ff;
+    }
+
+    .sig-area {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0 4px 0;
+    }
+
+    .sig-area img {
+      max-height: 58px;
+      max-width: 92%;
+      object-fit: contain;
+    }
+
+    #signature-canvas {
+      width: 100%;
+      height: 200px;
+      border: 2px dashed #64748b;
+      border-radius: 8px;
+      background-color: #ffffff;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .sheet {
+        margin: 10px auto;
+        padding: 14px 12px;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de herramientas superior -->
+  <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-red-600 font-bold text-sm">IL</span>
+        <div>
+          <h1 class="text-sm font-semibold leading-tight">Reporte de Servicio Técnico y Metrológico</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSaveDraft" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-slate-600 transition cursor-pointer">
+          Guardar borrador
+        </button>
+        <button id="btnClearForm" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-red-700 transition cursor-pointer">
+          Limpiar
+        </button>
+        <button id="btnPrintPdf" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded bg-red-600 hover:bg-red-500 text-white transition cursor-pointer shadow">
+          Generar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoja del formulario -->
+  <main class="sheet" id="printableSheet">
+
+    <!-- Encabezado oficial Interlab -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-2 border-b-2 border-[#002b5c]">
+      <div class="flex items-center">
+        <img id="interlabLogo" src="data:image/jpeg;base64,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/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5pPHmhu4UDVsk4GdGvB+vlV0tFFABRRRQAhGT7V5947+EeieNpvtpkew1PGDcwqCJB0+de/1BB969CooA+d0/ZrvGnIfxLAIuzi1Jb8t39a7Lw78BfC2kSLPqDT6tMva4O2L/vhev0JI9q9WooAggtIbaBIYI0iiRdqIihQo9MDAx7VMBgYpaKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//Z" alt="INTERLAB Cristalería y Químicos" class="h-16 w-auto object-contain" />
+      </div>
+      <div class="text-right text-[12px] leading-snug text-slate-900">
+        <div class="text-[14px] font-semibold">Comercial Petapa Xpress Local 12</div>
+        <div>Av. Petapa 33-77 Colonia Santa Elisa Zona 12</div>
+        <div>Tel. 5402 2199 e-mail: interlab.servicio@gmail.com</div>
+      </div>
+    </div>
+
+    <!-- Fila de Título y Folio -->
+    <div class="flex flex-wrap items-center justify-between gap-3 my-2.5 px-3 py-2 bg-slate-50 border border-slate-700 rounded">
+      <div class="text-[14px] font-bold italic tracking-wide text-[#c81e1e] uppercase">
+        REPORTE DE SERVICIO TÉCNICO Y METROLÓGICO
+      </div>
+      <div class="flex items-center gap-1.5 text-[13px] font-bold text-[#002b5c] whitespace-nowrap">
+        <span>No.</span>
+        <input type="text" id="reportFolio" data-field="reporte_no" value="12330" class="w-24 text-center font-bold text-[13px] text-[#c81e1e] border-b border-slate-500 bg-transparent outline-none focus:border-blue-600" />
+      </div>
+    </div>
+
+    <!-- 1. Tabla Superior: CLIENTE e INSTRUMENTO (Estructura original) -->
+    <div class="table-scroll mb-3">
+      <table class="interlab-table">
+        <colgroup>
+          <col style="width: 15%;" />
+          <col style="width: 35%;" />
+          <col style="width: 14%;" />
+          <col style="width: 36%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th colspan="2" class="section-header">CLIENTE</th>
+            <th colspan="2" class="section-header">INSTRUMENTO</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="font-semibold">Compañía:</td>
+            <td><input type="text" class="field-input" data-field="cliente_compania" /></td>
+            <td class="font-semibold">Tipo:</td>
+            <td><input type="text" class="field-input" data-field="inst_tipo" /></td>
+          </tr>
+          <tr>
+            <td class="font-semibold">Nombre:</td>
+            <td><input type="text" class="field-input" data-field="cliente_nombre" /></td>
+            <td class="font-semibold">Modelo:</td>
+            <td>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" class="field-input" data-field="inst_modelo" />
+                <div class="field-row">
+                  <span class="field-label">Marca:</span>
+                  <input type="text" class="field-input" data-field="inst_marca" />
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="font-semibold">Departamento:</td>
+            <td><input type="text" class="field-input" data-field="cliente_depto" /></td>
+            <td class="font-semibold">Serie:</td>
+            <td>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" class="field-input" data-field="inst_serie" />
+                <div class="field-row">
+                  <span class="field-label">Id:</span>
+                  <input type="text" class="field-input" data-field="inst_id" />
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="font-semibold">Teléfono:</td>
+            <td><input type="text" class="field-input" data-field="cliente_tel" /></td>
+            <td class="font-semibold">Fecha:</td>
+            <td><input type="date" class="field-input" id="inputFecha" data-field="inst_fecha" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 2. Cuerpo Principal en Dos Columnas -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch mb-3">
+
+      <!-- Columna Izquierda (6 cols) -->
+      <div class="md:col-span-6 flex flex-col gap-2.5">
+        <table class="interlab-table">
+          <thead>
+            <tr>
+              <th class="sub-header">DESCRIPCIÓN DEL PROBLEMA O REQUERIMIENTO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="p-1">
+                <textarea class="area-input min-h-[76px]" data-field="desc_problema" placeholder="Detalle el motivo de la visita o falla reportada..."></textarea>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="interlab-table flex-grow">
+          <thead>
+            <tr>
+              <th class="sub-header">TRABAJO REALIZADO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="bg-slate-50">
+                <div class="flex items-center justify-around py-0.5 text-[11px] font-bold">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="estado_completo" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>COMPLETO</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="estado_incompleto" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>INCOMPLETO</span>
+                  </label>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="p-1 align-top">
+                <textarea class="area-input min-h-[145px]" data-field="trabajo_realizado" placeholder="Describa los procedimientos técnicos, ajustes o calibraciones efectuadas..."></textarea>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="interlab-table">
+          <thead>
+            <tr>
+              <th class="sub-header">RECOMENDACIONES IMPORTANTES</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="p-1">
+                <textarea class="area-input min-h-[72px]" data-field="recomendaciones" placeholder="Indicaciones de uso, mantenimiento preventivo o próxima calibración..."></textarea>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Columna Derecha (6 cols) -->
+      <div class="md:col-span-6 flex flex-col gap-2.5">
+
+        <!-- Tipo de Visita (3x2) -->
+        <table class="interlab-table">
+          <thead>
+            <tr>
+              <th class="sub-header">TIPO DE VISITA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="p-2">
+                <div class="grid grid-cols-3 gap-x-2 gap-y-1.5 text-[10.5px] font-medium">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_instalacion" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>INSTALACIÓN</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_preventivo" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>PREVENTIVO</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_correctivo" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>CORRECTIVO</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_garantia" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>GARANTÍA</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_calibracion" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>CALIBRACIÓN</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" data-check="vis_otros" class="w-3.5 h-3.5 accent-slate-800 cursor-pointer" />
+                    <span>OTROS</span>
+                  </label>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Repuestos Utilizados (10 filas: Cant., Serie, Descripción) -->
+        <div class="table-scroll flex-grow flex flex-col">
+          <table class="interlab-table h-full">
+            <colgroup>
+              <col style="width: 14%;" />
+              <col style="width: 28%;" />
+              <col style="width: 58%;" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th colspan="3" class="section-header">REPUESTOS UTILIZADOS</th>
+              </tr>
+              <tr class="bg-slate-100 font-bold text-center text-[11px]">
+                <th>Cant.</th>
+                <th>Serie</th>
+                <th class="text-left">Descripción</th>
+              </tr>
+            </thead>
+            <tbody id="repuestosBody">
+              <!-- 10 filas generadas dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 3. Firmas Táctiles para AMBOS (Técnico y Cliente) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Tarjeta Técnico -->
+      <div class="border border-slate-700 rounded overflow-hidden flex flex-col">
+        <div class="sub-header px-2.5 py-1.5 border-b border-slate-700">INGENIERO / TÉCNICO DE SERVICIO</div>
+        <div class="p-2.5 flex flex-col flex-grow">
+          <div class="field-row text-[11.5px]">
+            <span class="field-label">Nombre:</span>
+            <input type="text" class="field-input" data-field="tech_nombre" />
+          </div>
+          <div class="sig-area" id="tech-sig-area"></div>
+          <div class="border-t border-slate-900 mb-1"></div>
+          <div class="text-center italic text-[10.5px] text-slate-700">Firma y Sello Interlab</div>
+          <button type="button" id="btnSignTech" class="no-print mt-2 self-center px-4 py-1.5 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+            Firmar
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjeta Cliente -->
+      <div class="border border-slate-700 rounded overflow-hidden flex flex-col">
+        <div class="sub-header px-2.5 py-1.5 border-b border-slate-700">CONFORMIDAD DEL CLIENTE</div>
+        <div class="p-2.5 flex flex-col flex-grow">
+          <div class="field-row text-[11.5px]">
+            <span class="field-label">Nombre:</span>
+            <input type="text" class="field-input" data-field="client_nombre" />
+          </div>
+          <div class="sig-area" id="client-sig-area"></div>
+          <div class="border-t border-slate-900 mb-1"></div>
+          <div class="text-center italic text-[10.5px] text-slate-700">Firma y Sello de Recibido</div>
+          <button type="button" id="btnSignClient" class="no-print mt-2 self-center px-4 py-1.5 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+            Firmar
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal de Firma Táctil / Mouse -->
+  <div id="sigModal" class="no-print fixed inset-0 bg-slate-900/70 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-4 text-center">
+      <div id="sigModalTitle" class="font-bold text-sm text-[#002b5c] mb-2.5">Dibuje su firma en el recuadro blanco</div>
+      <canvas id="signature-canvas"></canvas>
+      <div class="flex gap-3 mt-3.5">
+        <button type="button" id="btnModalClear" class="flex-1 py-2 text-xs font-bold rounded-md bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          Borrar
+        </button>
+        <button type="button" id="btnModalDone" class="flex-1 py-2 text-xs font-bold rounded-md bg-green-600 hover:bg-green-700 text-white cursor-pointer">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación para limpiar -->
+  <div id="clearModal" class="no-print fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-5">
+      <h2 class="text-base font-bold text-slate-900 mb-1">¿Limpiar todo el reporte?</h2>
+      <p class="text-xs text-slate-600 mb-4">Se borrarán todos los datos ingresados, repuestos y firmas digitales.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+          Cancelar
+        </button>
+        <button id="btnConfirmClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          Sí, limpiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificación -->
+  <div id="toast" class="toast no-print"></div>
+
+  <script>
+    const STORAGE_KEY = 'interlab_reporte_servicio_especial_v1';
+    let techSignatureData = '';
+    let clientSignatureData = '';
+
+    function buildRepuestos() {
+      const tbody = document.getElementById('repuestosBody');
+      tbody.innerHTML = '';
+      for (let r = 1; r <= 10; r++) {
+        const tr = document.createElement('tr');
+        ['cant', 'serie', 'desc'].forEach((col) => {
+          const td = document.createElement('td');
+          td.className = 'p-0';
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = col === 'desc' ? 'cell-input text-left px-1.5' : 'cell-input';
+          inp.dataset.field = `rep_${r}_${col}`;
+          td.appendChild(inp);
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2400);
+    }
+
+    function renderSignatures() {
+      const techArea = document.getElementById('tech-sig-area');
+      const clientArea = document.getElementById('client-sig-area');
+      techArea.innerHTML = techSignatureData ? `<img src="${techSignatureData}" alt="Firma técnico" />` : '';
+      clientArea.innerHTML = clientSignatureData ? `<img src="${clientSignatureData}" alt="Firma cliente" />` : '';
+    }
+
+    function getFormState() {
+      const fields = {};
+      document.querySelectorAll('[data-field]').forEach((el) => {
+        fields[el.dataset.field] = el.value;
+      });
+      const checks = {};
+      document.querySelectorAll('[data-check]').forEach((el) => {
+        checks[el.dataset.check] = el.checked;
+      });
+      return {
+        fields,
+        checks,
+        techSignatureData,
+        clientSignatureData
+      };
+    }
+
+    function applyFormState(state) {
+      if (!state) return;
+      if (state.fields) {
+        document.querySelectorAll('[data-field]').forEach((el) => {
+          if (Object.prototype.hasOwnProperty.call(state.fields, el.dataset.field)) {
+            el.value = state.fields[el.dataset.field];
+          }
+        });
+      }
+      if (state.checks) {
+        document.querySelectorAll('[data-check]').forEach((el) => {
+          if (Object.prototype.hasOwnProperty.call(state.checks, el.dataset.check)) {
+            el.checked = !!state.checks[el.dataset.check];
+          }
+        });
+      }
+      techSignatureData = state.techSignatureData || '';
+      clientSignatureData = state.clientSignatureData || '';
+      renderSignatures();
+    }
+
+    function saveDraft(silent = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getFormState()));
+        if (!silent) showToast('Borrador guardado');
+      } catch (e) {
+        if (!silent) showToast('No se pudo guardar en este navegador');
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          applyFormState(JSON.parse(raw));
+        } else {
+          const fechaEl = document.getElementById('inputFecha');
+          if (fechaEl && !fechaEl.value) {
+            fechaEl.value = new Date().toISOString().split('T')[0];
+          }
+        }
+      } catch (e) {}
+    }
+
+    function drawSmallCheckbox(doc, x, y, size, checked) {
+      doc.setDrawColor(51, 51, 51);
+      doc.setLineWidth(0.28);
+      doc.rect(x, y, size, size);
+      if (checked) {
+        doc.setFillColor(30, 41, 59);
+        doc.rect(x, y, size, size, 'FD');
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.42);
+        doc.line(x + 0.6, y + size * 0.52, x + size * 0.42, y + size * 0.8);
+        doc.line(x + size * 0.42, y + size * 0.8, x + size * 0.86, y + size * 0.22);
+      }
+    }
+
+    function generarPdfVectorial() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Cargando librería PDF, intenta de nuevo en un segundo');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+      const state = getFormState();
+      const f = state.fields || {};
+      const ch = state.checks || {};
+      const val = (k) => (f[k] || '').trim();
+
+      // Encabezado oficial Interlab
+      const logoEl = document.getElementById('interlabLogo');
+      if (logoEl && logoEl.src && logoEl.src.startsWith('data:image')) {
+        try {
+          doc.addImage(logoEl.src, 'JPEG', 12, 8, 48, 16);
+        } catch (e) {}
+      }
+
+      doc.setTextColor(17, 24, 39);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.2);
+      doc.text('Comercial Petapa Xpress Local 12', 203.9, 12.2, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.text('Av. Petapa 33-77 Colonia Santa Elisa Zona 12', 203.9, 16.5, { align: 'right' });
+      doc.text('Tel. 5402 2199 e-mail: interlab.servicio@gmail.com', 203.9, 20.6, { align: 'right' });
+
+      doc.setDrawColor(0, 43, 92);
+      doc.setLineWidth(0.5);
+      doc.line(12, 25.5, 203.9, 25.5);
+
+      // Caja de Título y Folio
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(51, 51, 51);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(12, 28, 191.9, 8.5, 1.2, 1.2, 'FD');
+
+      doc.setTextColor(200, 30, 30);
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(11);
+      doc.text('REPORTE DE SERVICIO TÉCNICO Y METROLÓGICO', 15, 33.6);
+
+      const repNo = val('reporte_no');
+      doc.setTextColor(0, 43, 92);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text('No.', 172, 33.6);
+      doc.setTextColor(200, 30, 30);
+      doc.text(repNo, 189, 33.6, { align: 'center' });
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
+      doc.line(179, 34.6, 200, 34.6);
+
+      // 1. Tabla CLIENTE e INSTRUMENTO (4 filas originales)
+      let fechaTxt = val('inst_fecha');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fechaTxt)) {
+        const [yy, mm, dd] = fechaTxt.split('-');
+        fechaTxt = `${dd}/${mm}/${yy}`;
+      }
+
+      doc.autoTable({
+        startY: 39,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.0,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.4, right: 2.0, bottom: 1.4, left: 2.0 },
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [241, 245, 249],
+          textColor: [15, 23, 42],
+          fontStyle: 'bolditalic',
+          halign: 'center',
+          fontSize: 8.4
+        },
+        columnStyles: {
+          0: { cellWidth: 26, fontStyle: 'bold' },
+          1: { cellWidth: 69.95 },
+          2: { cellWidth: 22, fontStyle: 'bold' },
+          3: { cellWidth: 74 }
+        },
+        head: [[
+          { content: 'CLIENTE', colSpan: 2 },
+          { content: 'INSTRUMENTO', colSpan: 2 }
+        ]],
+        body: [
+          ['Compañía:', val('cliente_compania'), 'Tipo:', val('inst_tipo')],
+          ['Nombre:', val('cliente_nombre'), 'Modelo:', `${val('inst_modelo')}     Marca: ${val('inst_marca')}`],
+          ['Departamento:', val('cliente_depto'), 'Serie:', `${val('inst_serie')}     Id: ${val('inst_id')}`],
+          ['Teléfono:', val('cliente_tel'), 'Fecha:', fechaTxt]
+        ]
+      });
+
+      const startY2 = doc.lastAutoTable.finalY + 3.5;
+
+      // Columna Derecha (left 111.5, width 92.4)
+      const rightX = 111.5;
+      const rightW = 92.4;
+
+      // Tipo de Visita
+      doc.autoTable({
+        startY: startY2,
+        margin: { left: rightX, right: 12 },
+        tableWidth: rightW,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.4, right: 1.8, bottom: 1.4, left: 1.8 }
+        },
+        head: [[{ content: 'TIPO DE VISITA', styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'left', fontSize: 7.9 } }]],
+        body: [[{ content: ' ', styles: { minCellHeight: 13.5 }, _drawVisita: true }]],
+        didDrawCell: (data) => {
+          if (data.section === 'body' && data.cell.raw && data.cell.raw._drawVisita) {
+            const x0 = data.cell.x + 2.2;
+            const y0 = data.cell.y + 3.2;
+            const opts = [
+              { lbl: 'INSTALACIÓN', chk: !!ch.vis_instalacion, dx: 0, dy: 0 },
+              { lbl: 'PREVENTIVO', chk: !!ch.vis_preventivo, dx: 31, dy: 0 },
+              { lbl: 'CORRECTIVO', chk: !!ch.vis_correctivo, dx: 61, dy: 0 },
+              { lbl: 'GARANTÍA', chk: !!ch.vis_garantia, dx: 0, dy: 6.2 },
+              { lbl: 'CALIBRACIÓN', chk: !!ch.vis_calibracion, dx: 31, dy: 6.2 },
+              { lbl: 'OTROS', chk: !!ch.vis_otros, dx: 61, dy: 6.2 }
+            ];
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.1);
+            opts.forEach((o) => {
+              drawSmallCheckbox(doc, x0 + o.dx, y0 + o.dy, 2.8, o.chk);
+              doc.setTextColor(17, 24, 39);
+              doc.text(o.lbl, x0 + o.dx + 4.0, y0 + o.dy + 2.4);
+            });
+          }
+        }
+      });
+
+      // Repuestos Utilizados (10 filas)
+      let isRepuestosEmpty = true;
+      const repRows = [];
+      for (let r = 1; r <= 10; r++) {
+        const c1 = val(`rep_${r}_cant`);
+        const c2 = val(`rep_${r}_serie`);
+        const c3 = val(`rep_${r}_desc`);
+        if (c1 || c2 || c3) isRepuestosEmpty = false;
+        repRows.push([c1, c2, c3]);
+      }
+
+      let repBodyStartY = null;
+      let repBodyEndY = null;
+      let repBodyX = rightX;
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 3.0,
+        margin: { left: rightX, right: 12 },
+        tableWidth: rightW,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.6,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.2, right: 1.5, bottom: 1.2, left: 1.5 },
+          valign: 'middle',
+          minCellHeight: 6.0
+        },
+        columnStyles: {
+          0: { cellWidth: 13, halign: 'center' },
+          1: { cellWidth: 26, halign: 'center' },
+          2: { cellWidth: 53.4, halign: 'left' }
+        },
+        head: [
+          [{ content: 'REPUESTOS UTILIZADOS', colSpan: 3, styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'center', fontSize: 7.9 } }],
+          [
+            { content: 'Cant.', styles: { fillColor: [248, 250, 252], textColor: [17, 24, 39], fontStyle: 'bold', halign: 'center' } },
+            { content: 'Serie', styles: { fillColor: [248, 250, 252], textColor: [17, 24, 39], fontStyle: 'bold', halign: 'center' } },
+            { content: 'Descripción', styles: { fillColor: [248, 250, 252], textColor: [17, 24, 39], fontStyle: 'bold', halign: 'left' } }
+          ]
+        ],
+        body: repRows,
+        didDrawCell: (data) => {
+          if (data.section === 'body') {
+            if (data.row.index === 0 && data.column.index === 0) {
+              repBodyStartY = data.cell.y;
+              repBodyX = data.cell.x;
+            }
+            if (data.row.index === 9 && data.column.index === 2) {
+              repBodyEndY = data.cell.y + data.cell.height;
+            }
+          }
+        }
+      });
+
+      // Línea diagonal vectorial si no se usaron repuestos
+      if (isRepuestosEmpty && repBodyStartY !== null && repBodyEndY !== null) {
+        doc.setDrawColor(34, 34, 34);
+        doc.setLineWidth(0.4);
+        doc.line(repBodyX, repBodyStartY, repBodyX + rightW, repBodyEndY);
+      }
+
+      const rightEndY = doc.lastAutoTable.finalY;
+
+      // Columna Izquierda (left 12, width 96.5)
+      const leftW = 96.5;
+      doc.autoTable({
+        startY: startY2,
+        margin: { left: 12, right: 107.4 },
+        tableWidth: leftW,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.9,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.5, right: 2.0, bottom: 1.5, left: 2.0 }
+        },
+        head: [[{ content: 'DESCRIPCIÓN DEL PROBLEMA O REQUERIMIENTO', styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'left', fontSize: 7.9 } }]],
+        body: [[{ content: val('desc_problema') || ' ', styles: { halign: 'left', valign: 'top', minCellHeight: 19 } }]]
+      });
+
+      const trabStartY = doc.lastAutoTable.finalY + 3.0;
+      const remH = Math.max(58, rightEndY - trabStartY);
+      const trabTextH = Math.max(28, remH - 36);
+
+      doc.autoTable({
+        startY: trabStartY,
+        margin: { left: 12, right: 107.4 },
+        tableWidth: leftW,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.9,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.5, right: 2.0, bottom: 1.5, left: 2.0 }
+        },
+        head: [[{ content: 'TRABAJO REALIZADO', styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'left', fontSize: 7.9 } }]],
+        body: [
+          [{ content: ' ', styles: { minCellHeight: 6.5, fillColor: [250, 250, 250] }, _drawStatus: true }],
+          [{ content: val('trabajo_realizado') || ' ', styles: { halign: 'left', valign: 'top', minCellHeight: trabTextH } }]
+        ],
+        didDrawCell: (data) => {
+          if (data.section === 'body' && data.cell.raw && data.cell.raw._drawStatus) {
+            const x0 = data.cell.x + 14;
+            const y0 = data.cell.y + 1.8;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.4);
+            drawSmallCheckbox(doc, x0, y0, 2.8, !!ch.estado_completo);
+            doc.setTextColor(17, 24, 39);
+            doc.text('COMPLETO', x0 + 4.2, y0 + 2.4);
+
+            drawSmallCheckbox(doc, x0 + 42, y0, 2.8, !!ch.estado_incompleto);
+            doc.text('INCOMPLETO', x0 + 46.2, y0 + 2.4);
+          }
+        }
+      });
+
+      const recStartY = doc.lastAutoTable.finalY + 3.0;
+      const recH = Math.max(18, rightEndY - recStartY - 6);
+
+      doc.autoTable({
+        startY: recStartY,
+        margin: { left: 12, right: 107.4 },
+        tableWidth: leftW,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.9,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.5, right: 2.0, bottom: 1.5, left: 2.0 }
+        },
+        head: [[{ content: 'RECOMENDACIONES IMPORTANTES', styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'left', fontSize: 7.9 } }]],
+        body: [[{ content: val('recomendaciones') || ' ', styles: { halign: 'left', valign: 'top', minCellHeight: recH } }]]
+      });
+
+      // 3. Tarjetas de Firmas Inferiores (con imágenes digitales si fueron firmadas)
+      const sigY = Math.max(doc.lastAutoTable.finalY, rightEndY) + 5;
+      const cardW = 92;
+      const cardH = 34;
+
+      const drawSigCard = (x, title, nameVal, sigDataUrl, footerLabel) => {
+        doc.setDrawColor(51, 51, 51);
+        doc.setLineWidth(0.25);
+        doc.rect(x, sigY, cardW, cardH);
+
+        doc.setFillColor(241, 245, 249);
+        doc.rect(x, sigY, cardW, 5.5, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(title, x + 2.5, sigY + 3.9);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.text('Nombre:', x + 2.5, sigY + 10.2);
+        doc.setFont('helvetica', 'normal');
+        doc.text(nameVal, x + 16, sigY + 10.2);
+        doc.setDrawColor(203, 213, 225);
+        doc.line(x + 15.5, sigY + 11.2, x + cardW - 3, sigY + 11.2);
+
+        if (sigDataUrl && sigDataUrl.startsWith('data:image')) {
+          try {
+            doc.addImage(sigDataUrl, 'PNG', x + 20, sigY + 12.2, 52, 14);
+          } catch (e) {}
+        }
+
+        doc.setDrawColor(17, 24, 39);
+        doc.setLineWidth(0.3);
+        doc.line(x + 4, sigY + 27.5, x + cardW - 4, sigY + 27.5);
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.2);
+        doc.setTextColor(51, 65, 85);
+        doc.text(footerLabel, x + cardW / 2, sigY + 31.2, { align: 'center' });
+      };
+
+      drawSigCard(12, 'INGENIERO / TÉCNICO DE SERVICIO', val('tech_nombre'), techSignatureData, 'Firma y Sello Interlab');
+      drawSigCard(111.9, 'CONFORMIDAD DEL CLIENTE', val('client_nombre'), clientSignatureData, 'Firma y Sello de Recibido');
+
+      const folioSafe = repNo.replace(/[/\\?%*:|"<>]/g, '-');
+      const fileName = folioSafe ? `Reporte_Servicio_${folioSafe}.pdf` : 'Reporte_Servicio_Interlab.pdf';
+      doc.save(fileName);
+      showToast(`PDF descargado: ${fileName}`);
+    }
+
+    function initSignatureModal() {
+      const modal = document.getElementById('sigModal');
+      const modalTitle = document.getElementById('sigModalTitle');
+      const canvas = document.getElementById('signature-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let currentTarget = null;
+      let isDrawing = false;
+      let hasDrawn = false;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const width = rect.width > 0 ? rect.width : 400;
+        const height = rect.height > 0 ? rect.height : 200;
+        canvas.width = width * 2;
+        canvas.height = height * 2;
+      }
+
+      function openModalFor(target, title) {
+        currentTarget = target;
+        modalTitle.textContent = title;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        hasDrawn = false;
+        requestAnimationFrame(() => {
+          resizeCanvas();
+        });
+      }
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+        const clientY = (e.touches && e.touches.length > 0) ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * (canvas.width / rect.width),
+          y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        isDrawing = true;
+        hasDrawn = true;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      function draw(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.strokeStyle = '#001a4d';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+
+      function endDraw(e) {
+        if (isDrawing) {
+          e.preventDefault();
+          isDrawing = false;
+        }
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', draw);
+      window.addEventListener('mouseup', endDraw);
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', draw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+
+      document.getElementById('btnSignTech').addEventListener('click', () => {
+        openModalFor('tech', 'Firma del Ingeniero / Técnico de Servicio');
+      });
+      document.getElementById('btnSignClient').addEventListener('click', () => {
+        openModalFor('client', 'Firma de Conformidad del Cliente');
+      });
+      document.getElementById('btnModalClear').addEventListener('click', () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hasDrawn = false;
+      });
+      document.getElementById('btnModalDone').addEventListener('click', () => {
+        const dataUrl = hasDrawn ? canvas.toDataURL('image/png') : '';
+        if (currentTarget === 'tech') techSignatureData = dataUrl;
+        else if (currentTarget === 'client') clientSignatureData = dataUrl;
+        renderSignatures();
+        saveDraft(true);
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+    }
+
+    function initEvents() {
+      document.getElementById('printableSheet').addEventListener('input', () => {
+        saveDraft(true);
+      });
+      document.getElementById('printableSheet').addEventListener('change', () => {
+        saveDraft(true);
+      });
+
+      document.getElementById('btnSaveDraft').addEventListener('click', () => saveDraft(false));
+      document.getElementById('btnPrintPdf').addEventListener('click', () => generarPdfVectorial());
+
+      const clearModal = document.getElementById('clearModal');
+      document.getElementById('btnClearForm').addEventListener('click', () => {
+        clearModal.classList.remove('hidden');
+        clearModal.classList.add('flex');
+      });
+      document.getElementById('btnCancelClear').addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+      });
+      document.getElementById('btnConfirmClear').addEventListener('click', () => {
+        document.querySelectorAll('[data-field]').forEach((el) => {
+          el.value = el.dataset.field === 'reporte_no' ? '12330' : '';
+        });
+        document.querySelectorAll('[data-check]').forEach((el) => {
+          el.checked = false;
+        });
+        techSignatureData = '';
+        clientSignatureData = '';
+        renderSignatures();
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+        showToast('Reporte limpiado');
+      });
+    }
+
+    buildRepuestos();
+    loadDraft();
+    initSignatureModal();
+    initEvents();
+  </script>
+</body>
+</html>

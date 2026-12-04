@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INTERLAB - Calibración de pH</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', Arial, sans-serif;
+      background-color: #eef2f6;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 850px;
+      margin: 20px auto 40px auto;
+      background: #ffffff;
+      padding: 26px 34px 30px 34px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+      border-radius: 6px;
+    }
+
+    .interlab-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12px;
+    }
+
+    .interlab-table th,
+    .interlab-table td {
+      border: 1px solid #333333;
+      padding: 3px 6px;
+      vertical-align: middle;
+    }
+
+    .section-header {
+      text-align: center;
+      font-weight: 700;
+      font-style: italic;
+      font-size: 12.5px;
+      background-color: #f8fafc;
+      letter-spacing: 0.4px;
+    }
+
+    .sub-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .field-label {
+      font-weight: 500;
+      white-space: nowrap;
+      color: #111827;
+    }
+
+    .field-input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      border-bottom: 1px dashed #cbd5e1;
+      background: transparent;
+      font-family: inherit;
+      font-size: 12px;
+      color: #0f172a;
+      padding: 1px 3px;
+      outline: none;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .field-input:focus {
+      background-color: #eff6ff;
+      border-bottom-color: #2563eb;
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 22px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11.5px;
+      text-align: center;
+      color: #0f172a;
+      padding: 1px 2px;
+      outline: none;
+    }
+
+    .cell-input:focus {
+      background-color: #eff6ff;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 680px) {
+      .sheet {
+        margin: 10px auto;
+        padding: 14px 12px;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de herramientas superior -->
+  <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-red-600 font-bold text-sm">IL</span>
+        <div>
+          <h1 class="text-sm font-semibold leading-tight">Toma de Datos · pH</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSaveDraft" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-slate-600 transition cursor-pointer">
+          Guardar borrador
+        </button>
+        <button id="btnClearForm" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-red-700 transition cursor-pointer">
+          Limpiar
+        </button>
+        <button id="btnPrintPdf" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded bg-red-600 hover:bg-red-500 text-white transition cursor-pointer shadow">
+          Generar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoja del formulario -->
+  <main class="sheet" id="printableSheet">
+
+    <!-- Encabezado oficial Interlab -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-2 mb-1">
+      <div class="flex items-center">
+        <img id="interlabLogo" src="data:image/jpeg;base64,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/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5pPHmhu4UDVsk4GdGvB+vlV0tFFABRRRQAhGT7V5947+EeieNpvtpkew1PGDcwqCJB0+de/1BB969CooA+d0/ZrvGnIfxLAIuzi1Jb8t39a7Lw78BfC2kSLPqDT6tMva4O2L/vhev0JI9q9WooAggtIbaBIYI0iiRdqIihQo9MDAx7VMBgYpaKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//Z" alt="INTERLAB Cristalería y Químicos" class="h-16 w-auto object-contain" />
+      </div>
+      <div class="text-right text-[12px] leading-snug text-slate-900">
+        <div class="text-[14px] font-semibold">Comercial Petapa Xpress Local 12</div>
+        <div>Av. Petapa 33-77 Colonia Santa Elisa Zona 12</div>
+        <div>Tel. 5402 2199 e-mail: interlab.servicio@gmail.com</div>
+      </div>
+    </div>
+
+    <!-- Título rojo -->
+    <div class="text-center my-2">
+      <div class="text-[16px] font-bold italic tracking-wide text-[#c81e1e] uppercase">
+        DATOS DE CALIBRACIÓN
+      </div>
+      <div class="text-[11px] font-semibold text-slate-600 tracking-wider uppercase">
+        PH
+      </div>
+    </div>
+
+    <!-- Tabla 1: CLIENTE / INSTRUMENTO (Estándar oficial) -->
+    <div class="table-scroll mb-3">
+      <table class="interlab-table">
+        <colgroup>
+          <col style="width: 50%;" />
+          <col style="width: 50%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="section-header">CLIENTE</th>
+            <th class="section-header">INSTRUMENTO</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Compañía:</span>
+                <input type="text" class="field-input" data-field="cliente_compania" />
+              </div>
+            </td>
+            <td>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="field-row">
+                  <span class="field-label">Tipo:</span>
+                  <input type="text" class="field-input" data-field="inst_tipo" value="Medidor de pH" />
+                </div>
+                <div class="field-row">
+                  <span class="field-label">Marca:</span>
+                  <input type="text" class="field-input" data-field="inst_marca" />
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Nombre:</span>
+                <input type="text" class="field-input" data-field="cliente_nombre" />
+              </div>
+            </td>
+            <td>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="field-row">
+                  <span class="field-label">Modelo:</span>
+                  <input type="text" class="field-input" data-field="inst_modelo" />
+                </div>
+                <div class="field-row">
+                  <span class="field-label">Id:</span>
+                  <input type="text" class="field-input" data-field="inst_id" />
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Departamento:</span>
+                <input type="text" class="field-input" data-field="cliente_depto" />
+              </div>
+            </td>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Serie:</span>
+                <input type="text" class="field-input" data-field="inst_serie" />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Teléfono:</span>
+                <input type="text" class="field-input" data-field="cliente_tel" />
+              </div>
+            </td>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Fecha:</span>
+                <input type="date" class="field-input" data-field="inst_fecha" id="inputFecha" />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Dirección:</span>
+                <input type="text" class="field-input" data-field="cliente_dir" />
+              </div>
+            </td>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Alcance:</span>
+                <input type="text" class="field-input" data-field="inst_alcance" />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">&nbsp;</span>
+              </div>
+            </td>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Div. De Escala Mínima:</span>
+                <input type="text" class="field-input" data-field="inst_div" />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Certificado:</span>
+                <span class="text-xs font-semibold text-slate-500 select-none">I-</span>
+                <input type="text" class="field-input font-semibold text-center" data-field="cliente_certificado" id="inputCertificado" placeholder="12345" style="max-width: 110px;" />
+                <span id="certYearSuffix" class="text-xs font-semibold text-slate-500 select-none">-26</span>
+              </div>
+            </td>
+            <td>
+              <div class="field-row">
+                <span class="field-label">Cond. Ambientales:</span>
+                <input type="text" class="field-input" data-field="inst_condiciones" placeholder="°C / %HR" />
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Sección 2: Simulador de pH -->
+    <div class="mb-3 max-w-[62%] mx-auto">
+      <div class="sub-title text-center">Simulador de pH</div>
+      <div class="table-scroll">
+        <table class="interlab-table">
+          <colgroup>
+            <col style="width: 34%;" />
+            <col style="width: 33%;" />
+            <col style="width: 33%;" />
+          </colgroup>
+          <thead>
+            <tr class="bg-slate-100 font-bold text-center text-[11px]">
+              <th></th>
+              <th>mV del Simulador</th>
+              <th>Lectura Medidor</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="font-bold bg-slate-50">pH: 4.01</td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_4_mv" /></td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_4_lec" /></td>
+            </tr>
+            <tr>
+              <td class="font-bold bg-slate-50">pH: 7.00</td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_7_mv" /></td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_7_lec" /></td>
+            </tr>
+            <tr>
+              <td class="font-bold bg-slate-50">pH: 10.01</td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_10_mv" /></td>
+              <td class="p-0"><input type="text" class="cell-input" data-field="sim_10_lec" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sección 3: Electrodo y soluciones buffer (6 series x 3 filas) -->
+    <div>
+      <div class="sub-title">
+        Electrodo y soluciones buffer
+        <span class="font-normal text-[11px] text-slate-600 ml-2">pH, T, mV</span>
+      </div>
+      <div class="table-scroll">
+        <table class="interlab-table">
+          <colgroup>
+            <col style="width: 8%;" />
+            <col style="width: 23%;" />
+            <col style="width: 23%;" />
+            <col style="width: 23%;" />
+            <col style="width: 23%;" />
+          </colgroup>
+          <thead>
+            <tr class="bg-slate-100 font-bold text-center text-[11px]">
+              <th></th>
+              <th></th>
+              <th>pH: 4.01</th>
+              <th>pH: 7.00</th>
+              <th>pH: 10.01</th>
+            </tr>
+          </thead>
+          <tbody id="phBody">
+            <!-- 6 series generadas dinámicamente -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal de confirmación para limpiar -->
+  <div id="clearModal" class="no-print fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-5">
+      <h2 class="text-base font-bold text-slate-900 mb-1">¿Limpiar todo el formulario?</h2>
+      <p class="text-xs text-slate-600 mb-4">Se borrarán todos los datos ingresados en el cliente, instrumento, simulador y lecturas de pH.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+          Cancelar
+        </button>
+        <button id="btnConfirmClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          Sí, limpiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificación -->
+  <div id="toast" class="toast no-print"></div>
+
+  <script>
+    const STORAGE_KEY = 'interlab_ph_v1';
+
+    function buildTables() {
+      const phBody = document.getElementById('phBody');
+      phBody.innerHTML = '';
+      const rowLabels = ['pH', 'mV', 'T (°C)'];
+      const rowKeys = ['ph', 'mv', 't'];
+
+      for (let s = 1; s <= 6; s++) {
+        rowLabels.forEach((lbl, idx) => {
+          const tr = document.createElement('tr');
+          if (idx === 0) {
+            const tdNum = document.createElement('td');
+            tdNum.rowSpan = 3;
+            tdNum.className = 'text-center font-bold bg-slate-50 text-[12.5px]';
+            tdNum.textContent = String(s);
+            tr.appendChild(tdNum);
+          }
+
+          const tdLbl = document.createElement('td');
+          tdLbl.className = 'font-semibold bg-slate-50/70 text-[11px]';
+          tdLbl.textContent = lbl;
+          tr.appendChild(tdLbl);
+
+          for (let c = 1; c <= 3; c++) {
+            const td = document.createElement('td');
+            td.className = 'p-0';
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'cell-input';
+            inp.dataset.field = `ph_s${s}_${rowKeys[idx]}_c${c}`;
+            td.appendChild(inp);
+            tr.appendChild(td);
+          }
+          phBody.appendChild(tr);
+        });
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2400);
+    }
+
+    function getFormState() {
+      const fields = {};
+      document.querySelectorAll('[data-field]').forEach((el) => {
+        fields[el.dataset.field] = el.value;
+      });
+      return { fields };
+    }
+
+    function applyFormState(state) {
+      if (!state || !state.fields) return;
+      document.querySelectorAll('[data-field]').forEach((el) => {
+        if (Object.prototype.hasOwnProperty.call(state.fields, el.dataset.field)) {
+          el.value = state.fields[el.dataset.field];
+        }
+      });
+    }
+
+    function saveDraft(silent = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getFormState()));
+        if (!silent) showToast('Borrador guardado');
+      } catch (e) {
+        if (!silent) showToast('No se pudo guardar en este navegador');
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          applyFormState(JSON.parse(raw));
+        } else {
+          const fechaEl = document.getElementById('inputFecha');
+          if (fechaEl && !fechaEl.value) {
+            fechaEl.value = new Date().toISOString().split('T')[0];
+          }
+        }
+      } catch (e) {}
+    }
+
+    function getCurrentYear2Digits() {
+      return String(new Date().getFullYear()).slice(-2);
+    }
+
+    function formatCertificado(rawVal) {
+      const clean = (rawVal || '').trim();
+      if (!clean) return '';
+      const yy = getCurrentYear2Digits();
+      if (/^I-.+-\d{2}$/i.test(clean)) return clean.toUpperCase();
+      return `I-${clean}-${yy}`;
+    }
+
+    function generarPdfVectorial() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Cargando librería PDF, intenta de nuevo en un segundo');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+      const state = getFormState();
+      const f = state.fields || {};
+      const val = (k) => (f[k] || '').trim();
+      const certFull = formatCertificado(val('cliente_certificado'));
+
+      // Encabezado oficial Interlab
+      const logoEl = document.getElementById('interlabLogo');
+      if (logoEl && logoEl.src && logoEl.src.startsWith('data:image')) {
+        try {
+          doc.addImage(logoEl.src, 'JPEG', 12, 8.5, 48, 16);
+        } catch (e) {}
+      }
+
+      doc.setTextColor(17, 24, 39);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.2);
+      doc.text('Comercial Petapa Xpress Local 12', 203.9, 13.0, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.3);
+      doc.text('Av. Petapa 33-77 Colonia Santa Elisa Zona 12', 203.9, 17.5, { align: 'right' });
+      doc.text('Tel. 5402 2199 e-mail: interlab.servicio@gmail.com', 203.9, 21.8, { align: 'right' });
+
+      // Título rojo
+      doc.setTextColor(200, 30, 30);
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(12);
+      doc.text('DATOS DE CALIBRACIÓN', 107.95, 30.5, { align: 'center' });
+
+      doc.setTextColor(71, 85, 105);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.text('PH', 107.95, 34.5, { align: 'center' });
+
+      // Tabla 1: CLIENTE / INSTRUMENTO (Estándar oficial)
+      let fechaTxt = val('inst_fecha');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fechaTxt)) {
+        const [yy, mm, dd] = fechaTxt.split('-');
+        fechaTxt = `${dd}/${mm}/${yy}`;
+      }
+
+      doc.autoTable({
+        startY: 37.5,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.1,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.3, right: 2.0, bottom: 1.3, left: 2.0 },
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [248, 250, 252],
+          textColor: [17, 24, 39],
+          fontStyle: 'bolditalic',
+          halign: 'center',
+          fontSize: 8.6
+        },
+        columnStyles: {
+          0: { cellWidth: 95.95 },
+          1: { cellWidth: 95.95 }
+        },
+        head: [['CLIENTE', 'INSTRUMENTO']],
+        body: [
+          [`Compañía: ${val('cliente_compania')}`, `Tipo: ${val('inst_tipo')}          Marca: ${val('inst_marca')}`],
+          [`Nombre: ${val('cliente_nombre')}`, `Modelo: ${val('inst_modelo')}          Id: ${val('inst_id')}`],
+          [`Departamento: ${val('cliente_depto')}`, `Serie: ${val('inst_serie')}`],
+          [`Teléfono: ${val('cliente_tel')}`, `Fecha: ${fechaTxt}`],
+          [`Dirección: ${val('cliente_dir')}`, `Alcance: ${val('inst_alcance')}`],
+          ['', `Div. De Escala Mínima: ${val('inst_div')}`],
+          [`Certificado: ${certFull}`, `Cond. Ambientales: ${val('inst_condiciones')}`]
+        ]
+      });
+
+      // Sección 2: Simulador de pH (centrado)
+      const simTitleY = doc.lastAutoTable.finalY + 5.5;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Simulador de pH', 107.95, simTitleY, { align: 'center' });
+
+      doc.autoTable({
+        startY: simTitleY + 1.8,
+        margin: { left: 51, right: 51 },
+        tableWidth: 113.9,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.0,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.3, right: 2.0, bottom: 1.3, left: 2.0 },
+          halign: 'center',
+          valign: 'middle',
+          minCellHeight: 5.5
+        },
+        headStyles: {
+          fillColor: [241, 245, 249],
+          textColor: [17, 24, 39],
+          fontStyle: 'bold',
+          halign: 'center',
+          fontSize: 8.0
+        },
+        columnStyles: {
+          0: { cellWidth: 35.9, halign: 'left', fontStyle: 'bold', fillColor: [248, 250, 252] },
+          1: { cellWidth: 39 },
+          2: { cellWidth: 39 }
+        },
+        head: [['', 'mV del Simulador', 'Lectura Medidor']],
+        body: [
+          ['pH: 4.01', val('sim_4_mv'), val('sim_4_lec')],
+          ['pH: 7.00', val('sim_7_mv'), val('sim_7_lec')],
+          ['pH: 10.01', val('sim_10_mv'), val('sim_10_lec')]
+        ]
+      });
+
+      // Sección 3: Electrodo y soluciones buffer
+      const elecTitleY = doc.lastAutoTable.finalY + 5.5;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Electrodo y soluciones buffer', 12, elecTitleY);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(71, 85, 105);
+      doc.text('pH, T, mV', 58, elecTitleY);
+
+      const phBody = [];
+      const rowLabels = ['pH', 'mV', 'T (°C)'];
+      const rowKeys = ['ph', 'mv', 't'];
+      for (let s = 1; s <= 6; s++) {
+        rowLabels.forEach((lbl, idx) => {
+          const row = [];
+          if (idx === 0) {
+            row.push({ content: String(s), rowSpan: 3, styles: { fontStyle: 'bold', fillColor: [248, 250, 252], halign: 'center', valign: 'middle', fontSize: 9.0 } });
+          }
+          row.push({ content: lbl, styles: { fontStyle: 'bold', fillColor: [248, 250, 252], halign: 'left' } });
+          row.push(val(`ph_s${s}_${rowKeys[idx]}_c1`));
+          row.push(val(`ph_s${s}_${rowKeys[idx]}_c2`));
+          row.push(val(`ph_s${s}_${rowKeys[idx]}_c3`));
+          phBody.push(row);
+        });
+      }
+
+      doc.autoTable({
+        startY: elecTitleY + 1.8,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.9,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.2, right: 1.8, bottom: 1.2, left: 1.8 },
+          halign: 'center',
+          valign: 'middle',
+          minCellHeight: 5.2
+        },
+        headStyles: {
+          fillColor: [241, 245, 249],
+          textColor: [17, 24, 39],
+          fontStyle: 'bold',
+          halign: 'center',
+          fontSize: 8.1
+        },
+        columnStyles: {
+          0: { cellWidth: 16 },
+          1: { cellWidth: 42.9 },
+          2: { cellWidth: 44.33 },
+          3: { cellWidth: 44.33 },
+          4: { cellWidth: 44.34 }
+        },
+        head: [['', '', 'pH: 4.01', 'pH: 7.00', 'pH: 10.01']],
+        body: phBody
+      });
+
+      const certSafe = certFull.replace(/[/\\?%*:|"<>]/g, '-');
+      const fileName = certSafe
+        ? `${certSafe}.pdf`
+        : 'Calibracion_pH_Interlab.pdf';
+      doc.save(fileName);
+      showToast(`PDF descargado: ${fileName}`);
+    }
+
+    function initEvents() {
+      const yearEl = document.getElementById('certYearSuffix');
+      if (yearEl) yearEl.textContent = `-${getCurrentYear2Digits()}`;
+
+      document.getElementById('printableSheet').addEventListener('input', () => {
+        saveDraft(true);
+      });
+
+      document.getElementById('btnSaveDraft').addEventListener('click', () => saveDraft(false));
+      document.getElementById('btnPrintPdf').addEventListener('click', () => generarPdfVectorial());
+
+      const modal = document.getElementById('clearModal');
+      document.getElementById('btnClearForm').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btnCancelClear').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      document.getElementById('btnConfirmClear').addEventListener('click', () => {
+        document.querySelectorAll('[data-field]').forEach((el) => {
+          el.value = el.dataset.field === 'inst_tipo' ? 'Medidor de pH' : '';
+        });
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast('Formulario limpiado');
+      });
+    }
+
+    buildTables();
+    loadDraft();
+    initEvents();
+  </script>
+</body>
+</html>

@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INTERLAB - Control y Checklist de Herramientas</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', Arial, sans-serif;
+      background-color: #eef2f6;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 880px;
+      margin: 20px auto 40px auto;
+      background: #ffffff;
+      padding: 24px 32px 28px 32px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+      border-radius: 6px;
+    }
+
+    .interlab-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11.5px;
+    }
+
+    .interlab-table th,
+    .interlab-table td {
+      border: 1px solid #333333;
+      padding: 3.5px 6px;
+      vertical-align: middle;
+    }
+
+    .section-header {
+      text-align: center;
+      font-weight: 700;
+      font-style: italic;
+      font-size: 12px;
+      background-color: #f8fafc;
+      letter-spacing: 0.4px;
+    }
+
+    .sub-header {
+      font-weight: 700;
+      font-style: italic;
+      font-size: 11px;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .cat-row {
+      background-color: #f1f5f9;
+      color: #002b5c;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .field-input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      border-bottom: 1px dashed #cbd5e1;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11.5px;
+      color: #0f172a;
+      padding: 1px 3px;
+      outline: none;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .field-input:focus {
+      background-color: #eff6ff;
+      border-bottom-color: #2563eb;
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 22px;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 11.5px;
+      color: #0f172a;
+      padding: 1px 3px;
+      outline: none;
+    }
+
+    .cell-input:focus {
+      background-color: #eff6ff;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .sheet {
+        margin: 10px auto;
+        padding: 14px 12px;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de herramientas superior -->
+  <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-red-600 font-bold text-sm">IL</span>
+        <div>
+          <h1 class="text-sm font-semibold leading-tight">Control y Checklist de Herramientas</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSaveDraft" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-slate-600 transition cursor-pointer">
+          Guardar borrador
+        </button>
+        <button id="btnClearForm" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-red-700 transition cursor-pointer">
+          Limpiar
+        </button>
+        <button id="btnPrintPdf" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded bg-red-600 hover:bg-red-500 text-white transition cursor-pointer shadow">
+          Generar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoja del formulario -->
+  <main class="sheet" id="printableSheet">
+
+    <!-- Encabezado oficial Interlab -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-2 mb-1">
+      <div class="flex items-center">
+        <img id="interlabLogo" src="data:image/jpeg;base64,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/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5n/hPtC9NX/8Et5/8ao/4T7QvTV//BLef/Gq6aigDmf+E+0L01f/AMEt5/8AGqP+E+0L01f/AMEt5/8AGq6aigDmf+E+0L01f/wS3n/xqj/hPtC9NX/8Et5/8arpqKAOZ/4T7QvTV/8AwS3n/wAao/4T7QvTV/8AwS3n/wAarpqKAOZ/4T7QvTV//BLef/GqP+E+0L01f/wS3n/xqumooA5n/hPtC9NX/wDBLef/ABqj/hPtC9NX/wDBLef/ABqumooA5pPHmhu4UDVsk4GdGvB+vlV0tFFABRRRQAhGT7V5947+EeieNpvtpkew1PGDcwqCJB0+de/1BB969CooA+d0/ZrvGnIfxLAIuzi1Jb8t39a7Lw78BfC2kSLPqDT6tMva4O2L/vhev0JI9q9WooAggtIbaBIYI0iiRdqIihQo9MDAx7VMBgYpaKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//Z" alt="INTERLAB Cristalería y Químicos" class="h-16 w-auto object-contain" />
+      </div>
+      <div class="text-right text-[12px] leading-snug text-slate-900">
+        <div class="text-[14px] font-semibold">Comercial Petapa Xpress Local 12</div>
+        <div>Av. Petapa 33-77 Colonia Santa Elisa Zona 12</div>
+        <div>Tel. 5402 2199 e-mail: interlab.servicio@gmail.com</div>
+      </div>
+    </div>
+
+    <!-- Título rojo -->
+    <div class="text-center my-2">
+      <div class="text-[15px] font-bold italic tracking-wide text-[#c81e1e] uppercase">
+        LISTADO Y VERIFICACIÓN DE HERRAMIENTAS ASIGNADAS
+      </div>
+    </div>
+
+    <!-- 1. Cuadro Superior: Datos de Asignación y Control -->
+    <div class="table-scroll mb-3">
+      <table class="interlab-table">
+        <colgroup>
+          <col style="width: 19%;" />
+          <col style="width: 31%;" />
+          <col style="width: 17%;" />
+          <col style="width: 33%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th colspan="2" class="section-header">RESPONSABLE Y CONTROL</th>
+            <th colspan="2" class="section-header">DATOS DE OPERACIÓN</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="font-semibold">Técnico Responsable:</td>
+            <td>
+              <select id="reportResponsible" class="field-input font-semibold cursor-pointer">
+                <option value="">— Seleccionar técnico —</option>
+                <option value="IL-TEC-04 — Auder Ramírez">IL-TEC-04 — Auder Ramírez</option>
+                <option value="IL-TEC-02 — Carlos Aldana">IL-TEC-02 — Carlos Aldana</option>
+                <option value="IL-TEC-03 — Gabriel Rodríguez">IL-TEC-03 — Gabriel Rodríguez</option>
+                <option value="IL-TEC-01 — Luis Roca">IL-TEC-01 — Luis Roca</option>
+              </select>
+            </td>
+            <td class="font-semibold">Proyecto / Orden:</td>
+            <td><input type="text" id="reportProject" class="field-input" placeholder="Ej. Calibración en planta" /></td>
+          </tr>
+          <tr>
+            <td class="font-semibold">Fecha de Emisión:</td>
+            <td><input type="date" id="reportDate" class="field-input" /></td>
+            <td class="font-semibold">Área / Destino:</td>
+            <td><input type="text" id="reportArea" class="field-input" value="Laboratorio de Campo y Ensayos" /></td>
+          </tr>
+          <tr>
+            <td class="font-semibold">Folio / Documento:</td>
+            <td><input type="text" id="docFolio" class="field-input font-semibold" value="IL-OPE-CHK-04" /></td>
+            <td class="font-semibold">Cliente / Empresa:</td>
+            <td><input type="text" id="reportClient" class="field-input" placeholder="Nombre del cliente (opcional)" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Barra de Controles Interactivos -->
+    <div class="no-print bg-slate-50 border border-slate-300 rounded-md p-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex-1 min-w-[200px]">
+        <input type="text" id="searchInput" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600" placeholder="Buscar herramienta por código o nombre..." />
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="px-2.5 py-1 text-xs font-bold bg-blue-50 text-[#002b5c] border border-blue-200 rounded">
+          Marcadas: <span id="selectedCounter">0</span>
+        </span>
+        <button type="button" id="filterSelectedBtn" class="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+          Ver solo marcadas
+        </button>
+        <button type="button" id="btnCheckAll" class="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+          Marcar todo
+        </button>
+        <button type="button" id="btnUncheckAll" class="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+          Desmarcar
+        </button>
+        <button type="button" id="btnOpenAddModal" class="px-3 py-1 text-xs font-semibold rounded bg-[#002b5c] hover:bg-slate-800 text-white cursor-pointer transition">
+          + Agregar
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. Tabla Principal de Herramientas por Categoría -->
+    <div class="table-scroll mb-3">
+      <table class="interlab-table" id="toolsTable">
+        <colgroup>
+          <col style="width: 5%;" />
+          <col style="width: 14%;" />
+          <col style="width: 40%;" />
+          <col style="width: 8%;" />
+          <col style="width: 28%;" />
+          <col style="width: 5%;" />
+        </colgroup>
+        <thead>
+          <tr class="bg-slate-100 font-bold text-[11px]">
+            <th class="text-center">Sel.</th>
+            <th class="text-center">Código</th>
+            <th class="text-left">Descripción de la Herramienta / Equipo</th>
+            <th class="text-center">Cant.</th>
+            <th class="text-left italic">Observaciones / Estado:</th>
+            <th class="text-center"></th>
+          </tr>
+        </thead>
+        <tbody id="toolsTableBody">
+          <!-- Renderizado dinámico -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 3. Observaciones Generales -->
+    <div class="table-scroll mb-6">
+      <table class="interlab-table">
+        <thead>
+          <tr>
+            <th class="sub-header">Observaciones Generales del Despacho / Recepción:</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="p-1">
+              <input type="text" id="generalNotes" class="cell-input text-left px-2" placeholder="Notas adicionales o condiciones especiales del equipo..." />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 4. Bloque de Firmas -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 text-center text-[11px]">
+      <div>
+        <div class="border-t border-slate-900 mb-1"></div>
+        <div class="font-bold text-slate-900">Entrega / Almacén Interlab</div>
+        <div class="text-slate-600">Nombre y Firma</div>
+      </div>
+      <div>
+        <div class="border-t border-slate-900 mb-1"></div>
+        <div class="font-bold text-slate-900">Recibe / Técnico Responsable</div>
+        <div id="signatureTechName" class="text-slate-600">Nombre y Firma</div>
+      </div>
+      <div>
+        <div class="border-t border-slate-900 mb-1"></div>
+        <div class="font-bold text-slate-900">Vo.Bo. Supervisor / Calidad</div>
+        <div class="text-slate-600">Firma y Sello</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal para Agregar Nueva Herramienta -->
+  <div id="addToolModal" class="no-print fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl border border-slate-300 max-w-md w-full p-5">
+      <div class="text-sm font-bold italic text-[#c81e1e] uppercase border-b border-slate-200 pb-2 mb-3">
+        Agregar Nueva Herramienta al Listado
+      </div>
+      <form id="addToolForm" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Categoría:</label>
+          <select id="newToolCategory" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white">
+            <option value="Metrología y Patrones de Calibración">Metrología y Patrones de Calibración</option>
+            <option value="Soluciones de Referencia y Mantenimiento Químico">Soluciones de Referencia y Mantenimiento Químico</option>
+            <option value="Cristalería y Accesorios de Laboratorio">Cristalería y Accesorios de Laboratorio</option>
+            <option value="Electrónica y Soldadura">Electrónica y Soldadura</option>
+            <option value="Herramientas Manuales">Herramientas Manuales</option>
+            <option value="Limpieza y Mantenimiento Preventivo">Limpieza y Mantenimiento Preventivo</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Código:</label>
+            <input type="text" id="newToolCode" required placeholder="IL-MET-11" class="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Herramienta:</label>
+            <input type="text" id="newToolName" required placeholder="Nombre del equipo" class="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Cantidad:</label>
+            <input type="number" id="newToolQty" value="1" min="1" required class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-center" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Observación:</label>
+            <input type="text" id="newToolNote" placeholder="Estado o detalle (opcional)" class="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none pt-1">
+          <input type="checkbox" id="newToolChecked" checked class="w-3.5 h-3.5 accent-slate-800" />
+          <span class="font-medium text-slate-700">Marcar inmediatamente</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btnCancelAdd" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" class="px-3.5 py-1.5 rounded bg-[#002b5c] hover:bg-slate-800 text-white font-semibold cursor-pointer">
+            Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación para limpiar -->
+  <div id="clearModal" class="no-print fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-5">
+      <h2 class="text-base font-bold text-slate-900 mb-1">¿Reiniciar el checklist?</h2>
+      <p class="text-xs text-slate-600 mb-4">Se desmarcarán todas las herramientas y se limpiarán los datos de asignación.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+          Cancelar
+        </button>
+        <button id="btnConfirmClear" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer">
+          Sí, limpiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificación -->
+  <div id="toast" class="toast no-print"></div>
+
+  <script>
+    const STORAGE_KEY = 'interlab_checklist_herramientas_v1';
+
+    const DEFAULT_TOOLS = [
+      // 1. Metrología y Patrones de Calibración
+      { id: 1, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-01', name: 'Masas Patrón', qty: 1, note: 'Calibración de balanzas', checked: false },
+      { id: 2, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-02', name: 'Baño Seco', qty: 1, note: 'Calibración de temperatura', checked: false },
+      { id: 3, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-03', name: 'Simulador de pH', qty: 1, note: 'Verificación de potenciómetros', checked: false },
+      { id: 4, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-04', name: 'Datalogger', qty: 1, note: 'Registro de variables', checked: false },
+      { id: 5, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-05', name: 'Multímetro Digital', qty: 1, note: 'Medición eléctrica', checked: false },
+      { id: 6, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-06', name: 'Termómetro Infrarrojo (IR)', qty: 1, note: 'Temperatura sin contacto', checked: false },
+      { id: 7, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-07', name: 'Anemómetro', qty: 1, note: 'Medición de flujo de aire', checked: false },
+      { id: 8, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-08', name: 'Luxómetro', qty: 1, note: 'Medición de iluminancia', checked: false },
+      { id: 9, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-09', name: 'Sonómetro', qty: 1, note: 'Medición de nivel sonoro', checked: false },
+      { id: 10, category: 'Metrología y Patrones de Calibración', code: 'IL-MET-10', name: 'Tacómetro', qty: 1, note: 'Medición de RPM', checked: false },
+
+      // 2. Soluciones de Referencia y Mantenimiento Químico
+      { id: 11, category: 'Soluciones de Referencia y Mantenimiento Químico', code: 'IL-SOL-01', name: 'Soluciones Buffer', qty: 1, note: 'Estándares de calibración pH', checked: false },
+      { id: 12, category: 'Soluciones de Referencia y Mantenimiento Químico', code: 'IL-SOL-02', name: 'Soluciones de Conductividad', qty: 1, note: 'Estándar para conductímetros', checked: false },
+      { id: 13, category: 'Soluciones de Referencia y Mantenimiento Químico', code: 'IL-SOL-03', name: 'Soluciones Brix', qty: 1, note: 'Estándar para refractómetros', checked: false },
+      { id: 14, category: 'Soluciones de Referencia y Mantenimiento Químico', code: 'IL-SOL-04', name: 'Solución de Almacenamiento', qty: 1, note: 'Conservación de electrodos pH', checked: false },
+      { id: 15, category: 'Soluciones de Referencia y Mantenimiento Químico', code: 'IL-SOL-05', name: 'Solución de Limpieza para Electrodos', qty: 1, note: 'Mantenimiento y regeneración de sondas pH', checked: false },
+
+      // 3. Cristalería y Accesorios de Laboratorio
+      { id: 16, category: 'Cristalería y Accesorios de Laboratorio', code: 'IL-LAB-01', name: 'Piseta', qty: 1, note: 'Enjuague de sensores y electrodos', checked: false },
+      { id: 17, category: 'Cristalería y Accesorios de Laboratorio', code: 'IL-LAB-02', name: 'Beaker (Vaso de Precipitados)', qty: 1, note: 'Contención de soluciones', checked: false },
+
+      // 4. Electrónica y Soldadura
+      { id: 18, category: 'Electrónica y Soldadura', code: 'IL-ELE-01', name: 'Cautín Inalámbrico y Batería', qty: 1, note: 'Incluye batería cargada', checked: false },
+      { id: 19, category: 'Electrónica y Soldadura', code: 'IL-ELE-02', name: 'Estaño para Soldar', qty: 1, note: 'Rollo para electrónica', checked: false },
+      { id: 20, category: 'Electrónica y Soldadura', code: 'IL-ELE-03', name: 'Cinta de Aislar', qty: 1, note: 'Aislamiento eléctrico', checked: false },
+      { id: 21, category: 'Electrónica y Soldadura', code: 'IL-ELE-04', name: 'Termoencogibles', qty: 1, note: 'Surtido de medidas', checked: false },
+      { id: 22, category: 'Electrónica y Soldadura', code: 'IL-ELE-05', name: 'Extensión Eléctrica', qty: 1, note: 'Alimentación en campo', checked: false },
+
+      // 5. Herramientas Manuales
+      { id: 23, category: 'Herramientas Manuales', code: 'IL-MAN-01', name: 'Juego de Destornilladores de Precisión', qty: 1, note: 'Puntas intercambiables / relojero', checked: false },
+      { id: 24, category: 'Herramientas Manuales', code: 'IL-MAN-02', name: 'Juego de Destornilladores Comunes', qty: 1, note: 'Planos y Phillips estándar', checked: false },
+      { id: 25, category: 'Herramientas Manuales', code: 'IL-MAN-03', name: 'Pinzas de Precisión', qty: 1, note: 'Manipulación fina / electrónica', checked: false },
+      { id: 26, category: 'Herramientas Manuales', code: 'IL-MAN-04', name: 'Juego de Pinzas', qty: 1, note: 'Corte, punta y universal', checked: false },
+      { id: 27, category: 'Herramientas Manuales', code: 'IL-MAN-05', name: 'Juego de Llaves Hexagonales (Allen)', qty: 1, note: 'Milimétrico / estándar', checked: false },
+      { id: 28, category: 'Herramientas Manuales', code: 'IL-MAN-06', name: 'Rach y Juego de Copas', qty: 1, note: 'Set completo', checked: false },
+      { id: 29, category: 'Herramientas Manuales', code: 'IL-MAN-07', name: 'Llave Cangrejo (Ajustable)', qty: 1, note: 'Ajuste mecánico', checked: false },
+      { id: 30, category: 'Herramientas Manuales', code: 'IL-MAN-08', name: 'Juego de Cuchillas', qty: 1, note: 'Corte de precisión / cúter', checked: false },
+      { id: 31, category: 'Herramientas Manuales', code: 'IL-MAN-09', name: 'Metro (Cinta Métrica)', qty: 1, note: 'Medición dimensional', checked: false },
+
+      // 6. Limpieza y Mantenimiento Preventivo
+      { id: 32, category: 'Limpieza y Mantenimiento Preventivo', code: 'IL-LIM-01', name: 'Soluciones de Limpieza Externa', qty: 1, note: 'Limpieza exterior de carcasas y equipos', checked: false },
+      { id: 33, category: 'Limpieza y Mantenimiento Preventivo', code: 'IL-LIM-02', name: 'Paños de Microfibra', qty: 1, note: 'Limpieza general sin rayar', checked: false },
+      { id: 34, category: 'Limpieza y Mantenimiento Preventivo', code: 'IL-LIM-03', name: 'Kimwipes', qty: 1, note: 'Paños libres de pelusa para óptica/sensores', checked: false },
+      { id: 35, category: 'Limpieza y Mantenimiento Preventivo', code: 'IL-LIM-04', name: 'Aspiradora de Mano', qty: 1, note: 'Limpieza interna de polvo', checked: false },
+      { id: 36, category: 'Limpieza y Mantenimiento Preventivo', code: 'IL-LIM-05', name: 'Lubricante WD-40', qty: 1, note: 'Mantenimiento mecánico', checked: false }
+    ];
+
+    let toolsData = JSON.parse(JSON.stringify(DEFAULT_TOOLS));
+    let showOnlySelected = false;
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function handleTechnicianChange() {
+      const select = document.getElementById('reportResponsible');
+      const sigLabel = document.getElementById('signatureTechName');
+      sigLabel.textContent = select.value ? select.value : 'Nombre y Firma';
+    }
+
+    function updateSelectedCounter() {
+      const count = toolsData.filter((t) => t.checked).length;
+      document.getElementById('selectedCounter').textContent = String(count);
+    }
+
+    function renderTools() {
+      const tbody = document.getElementById('toolsTableBody');
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+      tbody.innerHTML = '';
+
+      const categories = [...new Set(toolsData.map((item) => item.category))];
+      let renderedRows = 0;
+
+      categories.forEach((category) => {
+        const allCategoryItems = toolsData.filter((item) => item.category === category);
+        const checkedCount = allCategoryItems.filter((item) => item.checked).length;
+        const allChecked = allCategoryItems.length > 0 && checkedCount === allCategoryItems.length;
+
+        const itemsInCategory = allCategoryItems.filter((item) => {
+          const matchesSearch =
+            item.name.toLowerCase().includes(searchTerm) ||
+            item.code.toLowerCase().includes(searchTerm) ||
+            item.note.toLowerCase().includes(searchTerm);
+          const matchesFilter = showOnlySelected ? item.checked : true;
+          return matchesSearch && matchesFilter;
+        });
+
+        if (itemsInCategory.length === 0) return;
+
+        // Fila encabezado de categoría
+        const catRow = document.createElement('tr');
+        catRow.className = 'cat-row';
+        catRow.innerHTML = `
+          <td class="text-center">
+            <input type="checkbox" class="cat-chk w-3.5 h-3.5 accent-slate-800 cursor-pointer" data-category="${escapeHtml(category)}" ${allChecked ? 'checked' : ''} title="Seleccionar categoría" />
+          </td>
+          <td colspan="5">${escapeHtml(category)} <span class="font-normal text-[10px] text-slate-600">(${checkedCount}/${allCategoryItems.length})</span></td>
+        `;
+        tbody.appendChild(catRow);
+
+        // Filas de herramientas
+        itemsInCategory.forEach((item) => {
+          renderedRows++;
+          const tr = document.createElement('tr');
+          tr.className = item.checked ? 'bg-blue-50/60' : 'hover:bg-slate-50';
+          tr.innerHTML = `
+            <td class="text-center">
+              <input type="checkbox" class="item-chk w-3.5 h-3.5 accent-slate-800 cursor-pointer" data-id="${item.id}" ${item.checked ? 'checked' : ''} />
+            </td>
+            <td class="text-center font-bold text-[11px]">${escapeHtml(item.code)}</td>
+            <td class="item-name cursor-pointer" data-id="${item.id}">${escapeHtml(item.name)}</td>
+            <td class="p-0">
+              <input type="number" min="1" value="${item.qty}" class="item-qty cell-input text-center font-semibold" data-id="${item.id}" />
+            </td>
+            <td class="p-0">
+              <input type="text" value="${escapeHtml(item.note)}" class="item-note cell-input text-left px-2" data-id="${item.id}" />
+            </td>
+            <td class="text-center">
+              <button type="button" class="item-del text-xs font-bold text-red-600 hover:underline cursor-pointer px-1" data-id="${item.id}" title="Eliminar">X</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      });
+
+      if (renderedRows === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center italic py-4 text-slate-500">No se encontraron herramientas con los filtros aplicados.</td></tr>';
+      }
+
+      updateSelectedCounter();
+    }
+
+    function saveDraft(silent = false) {
+      try {
+        const state = {
+          responsible: document.getElementById('reportResponsible').value,
+          project: document.getElementById('reportProject').value,
+          date: document.getElementById('reportDate').value,
+          area: document.getElementById('reportArea').value,
+          folio: document.getElementById('docFolio').value,
+          client: document.getElementById('reportClient').value,
+          notes: document.getElementById('generalNotes').value,
+          toolsData
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!silent) showToast('Borrador guardado');
+      } catch (e) {
+        if (!silent) showToast('No se pudo guardar en este navegador');
+      }
+    }
+
+    function loadDraft() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const state = JSON.parse(raw);
+          if (state.responsible !== undefined) document.getElementById('reportResponsible').value = state.responsible;
+          if (state.project !== undefined) document.getElementById('reportProject').value = state.project;
+          if (state.date !== undefined) document.getElementById('reportDate').value = state.date;
+          if (state.area !== undefined) document.getElementById('reportArea').value = state.area;
+          if (state.folio !== undefined) document.getElementById('docFolio').value = state.folio;
+          if (state.client !== undefined) document.getElementById('reportClient').value = state.client;
+          if (state.notes !== undefined) document.getElementById('generalNotes').value = state.notes;
+          if (Array.isArray(state.toolsData) && state.toolsData.length > 0) {
+            toolsData = state.toolsData;
+          }
+          handleTechnicianChange();
+        } else {
+          document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+        }
+      } catch (e) {
+        document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+      }
+    }
+
+    function generarPdfVectorial() {
+      const responsible = document.getElementById('reportResponsible').value;
+      if (!responsible) {
+        showToast('Selecciona un Técnico Responsable antes de generar el PDF');
+        document.getElementById('reportResponsible').focus();
+        return;
+      }
+
+      const selectedTools = toolsData.filter((t) => t.checked);
+      if (selectedTools.length === 0) {
+        showToast('Selecciona al menos una herramienta antes de generar el PDF');
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Cargando librería PDF, intenta de nuevo en un segundo');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+
+      // Encabezado oficial Interlab
+      const logoEl = document.getElementById('interlabLogo');
+      if (logoEl && logoEl.src && logoEl.src.startsWith('data:image')) {
+        try {
+          doc.addImage(logoEl.src, 'JPEG', 12, 9, 48, 16);
+        } catch (e) {}
+      }
+
+      doc.setTextColor(17, 24, 39);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.2);
+      doc.text('Comercial Petapa Xpress Local 12', 203.9, 13.0, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.3);
+      doc.text('Av. Petapa 33-77 Colonia Santa Elisa Zona 12', 203.9, 17.5, { align: 'right' });
+      doc.text('Tel. 5402 2199 e-mail: interlab.servicio@gmail.com', 203.9, 21.8, { align: 'right' });
+
+      // Título rojo
+      doc.setTextColor(200, 30, 30);
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(11.5);
+      doc.text('LISTADO Y VERIFICACIÓN DE HERRAMIENTAS ASIGNADAS', 107.95, 31.5, { align: 'center' });
+
+      // 1. Tabla de Asignación y Control
+      let fechaTxt = (document.getElementById('reportDate').value || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fechaTxt)) {
+        const [yy, mm, dd] = fechaTxt.split('-');
+        fechaTxt = `${dd}/${mm}/${yy}`;
+      }
+
+      const project = (document.getElementById('reportProject').value || '').trim();
+      const area = (document.getElementById('reportArea').value || '').trim();
+      const folio = (document.getElementById('docFolio').value || '').trim();
+      const client = (document.getElementById('reportClient').value || '').trim();
+      const notes = (document.getElementById('generalNotes').value || '').trim();
+
+      doc.autoTable({
+        startY: 35,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.0,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.4, right: 2.0, bottom: 1.4, left: 2.0 },
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [241, 245, 249],
+          textColor: [15, 23, 42],
+          fontStyle: 'bolditalic',
+          halign: 'center',
+          fontSize: 8.4
+        },
+        columnStyles: {
+          0: { cellWidth: 34, fontStyle: 'bold' },
+          1: { cellWidth: 61.95 },
+          2: { cellWidth: 31, fontStyle: 'bold' },
+          3: { cellWidth: 65 }
+        },
+        head: [[
+          { content: 'RESPONSABLE Y CONTROL', colSpan: 2 },
+          { content: 'DATOS DE OPERACIÓN', colSpan: 2 }
+        ]],
+        body: [
+          ['Técnico Responsable:', responsible, 'Proyecto / Orden:', project],
+          ['Fecha de Emisión:', fechaTxt, 'Área / Destino:', area],
+          ['Folio / Documento:', folio, 'Cliente / Empresa:', client]
+        ]
+      });
+
+      // 2. Tabla de Herramientas (solo categorías con ítems marcados y solo ítems marcados)
+      const categories = [...new Set(toolsData.map((t) => t.category))];
+      const tableBody = [];
+
+      categories.forEach((cat) => {
+        const checkedInCat = toolsData.filter((t) => t.category === cat && t.checked);
+        if (checkedInCat.length === 0) return;
+
+        tableBody.push([
+          {
+            content: cat.toUpperCase(),
+            colSpan: 4,
+            styles: {
+              fillColor: [241, 245, 249],
+              textColor: [0, 43, 92],
+              fontStyle: 'bold',
+              halign: 'left',
+              fontSize: 8.0
+            }
+          }
+        ]);
+
+        checkedInCat.forEach((item) => {
+          tableBody.push([
+            { content: item.code, styles: { halign: 'center', fontStyle: 'bold' } },
+            { content: item.name, styles: { halign: 'left' } },
+            { content: String(item.qty), styles: { halign: 'center' } },
+            { content: item.note || '', styles: { halign: 'left' } }
+          ]);
+        });
+      });
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 4,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.9,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.4, right: 1.8, bottom: 1.4, left: 1.8 },
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [241, 245, 249],
+          textColor: [17, 24, 39],
+          fontStyle: 'bold',
+          fontSize: 8.1
+        },
+        columnStyles: {
+          0: { cellWidth: 26 },
+          1: { cellWidth: 85.9 },
+          2: { cellWidth: 16 },
+          3: { cellWidth: 64 }
+        },
+        head: [[
+          { content: 'Código', styles: { halign: 'center' } },
+          { content: 'Descripción de la Herramienta / Equipo', styles: { halign: 'left' } },
+          { content: 'Cant.', styles: { halign: 'center' } },
+          { content: 'Observaciones / Estado:', styles: { halign: 'left', fontStyle: 'bolditalic' } }
+        ]],
+        body: tableBody
+      });
+
+      // 3. Observaciones Generales
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 4,
+        margin: { left: 12, right: 12 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.0,
+          textColor: [17, 24, 39],
+          lineColor: [51, 51, 51],
+          lineWidth: 0.25,
+          cellPadding: { top: 1.6, right: 2.0, bottom: 1.6, left: 2.0 }
+        },
+        head: [[
+          { content: 'Observaciones Generales del Despacho / Recepción:', styles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bolditalic', halign: 'left', fontSize: 8.0 } }
+        ]],
+        body: [[
+          { content: notes || ' ', styles: { halign: 'left', minCellHeight: 9 } }
+        ]]
+      });
+
+      // 4. Bloque de Firmas (asegurar espacio o saltar de página si está muy abajo)
+      let sigY = doc.lastAutoTable.finalY + 18;
+      if (sigY > 258) {
+        doc.addPage();
+        sigY = 30;
+      }
+
+      const sigBoxes = [
+        { x: 14, title: 'Entrega / Almacén Interlab', sub: 'Nombre y Firma' },
+        { x: 79, title: 'Recibe / Técnico Responsable', sub: responsible },
+        { x: 144, title: 'Vo.Bo. Supervisor / Calidad', sub: 'Firma y Sello' }
+      ];
+
+      sigBoxes.forEach((b) => {
+        doc.setDrawColor(17, 24, 39);
+        doc.setLineWidth(0.35);
+        doc.line(b.x, sigY, b.x + 56, sigY);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.0);
+        doc.setTextColor(17, 24, 39);
+        doc.text(b.title, b.x + 28, sigY + 4.2, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        doc.setTextColor(71, 85, 105);
+        doc.text(b.sub, b.x + 28, sigY + 8.0, { align: 'center' });
+      });
+
+      const safeFolio = folio.replace(/[/\\?%*:|"<>]/g, '-');
+      const techCode = responsible.split('—')[0].trim();
+      const fileName = safeFolio
+        ? `Checklist_Herramientas_${techCode}_${safeFolio}.pdf`
+        : `Checklist_Herramientas_${techCode}.pdf`;
+      doc.save(fileName);
+      showToast(`PDF descargado: ${fileName}`);
+    }
+
+    function initEvents() {
+      document.getElementById('reportResponsible').addEventListener('change', () => {
+        handleTechnicianChange();
+        saveDraft(true);
+      });
+
+      document.getElementById('searchInput').addEventListener('input', renderTools);
+
+      document.getElementById('filterSelectedBtn').addEventListener('click', () => {
+        showOnlySelected = !showOnlySelected;
+        const btn = document.getElementById('filterSelectedBtn');
+        if (showOnlySelected) {
+          btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-300');
+          btn.classList.add('bg-[#002b5c]', 'text-white', 'border-[#002b5c]');
+        } else {
+          btn.classList.add('bg-white', 'text-slate-700', 'border-slate-300');
+          btn.classList.remove('bg-[#002b5c]', 'text-white', 'border-[#002b5c]');
+        }
+        renderTools();
+      });
+
+      document.getElementById('btnCheckAll').addEventListener('click', () => {
+        toolsData.forEach((item) => { item.checked = true; });
+        renderTools();
+        saveDraft(true);
+      });
+
+      document.getElementById('btnUncheckAll').addEventListener('click', () => {
+        toolsData.forEach((item) => { item.checked = false; });
+        renderTools();
+        saveDraft(true);
+      });
+
+      // Delegación en la tabla de herramientas
+      const tbody = document.getElementById('toolsTableBody');
+      tbody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('cat-chk')) {
+          const cat = e.target.dataset.category;
+          const isChecked = e.target.checked;
+          toolsData.forEach((item) => {
+            if (item.category === cat) item.checked = isChecked;
+          });
+          renderTools();
+          saveDraft(true);
+        } else if (e.target.classList.contains('item-chk')) {
+          const id = Number(e.target.dataset.id);
+          const item = toolsData.find((t) => t.id === id);
+          if (item) {
+            item.checked = e.target.checked;
+            renderTools();
+            saveDraft(true);
+          }
+        } else if (e.target.classList.contains('item-qty')) {
+          const id = Number(e.target.dataset.id);
+          const item = toolsData.find((t) => t.id === id);
+          if (item) {
+            item.qty = Math.max(1, parseInt(e.target.value, 10) || 1);
+            saveDraft(true);
+          }
+        }
+      });
+
+      tbody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('item-note')) {
+          const id = Number(e.target.dataset.id);
+          const item = toolsData.find((t) => t.id === id);
+          if (item) {
+            item.note = e.target.value;
+            saveDraft(true);
+          }
+        }
+      });
+
+      tbody.addEventListener('click', (e) => {
+        if (e.target.classList.contains('item-name')) {
+          const id = Number(e.target.dataset.id);
+          const item = toolsData.find((t) => t.id === id);
+          if (item) {
+            item.checked = !item.checked;
+            renderTools();
+            saveDraft(true);
+          }
+        } else if (e.target.classList.contains('item-del')) {
+          const id = Number(e.target.dataset.id);
+          toolsData = toolsData.filter((t) => t.id !== id);
+          renderTools();
+          saveDraft(true);
+        }
+      });
+
+      // Modal Agregar Herramienta
+      const addModal = document.getElementById('addToolModal');
+      document.getElementById('btnOpenAddModal').addEventListener('click', () => {
+        addModal.classList.remove('hidden');
+        addModal.classList.add('flex');
+        document.getElementById('newToolCode').focus();
+      });
+      document.getElementById('btnCancelAdd').addEventListener('click', () => {
+        addModal.classList.add('hidden');
+        addModal.classList.remove('flex');
+        document.getElementById('addToolForm').reset();
+      });
+      document.getElementById('addToolForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newId = toolsData.length > 0 ? Math.max(...toolsData.map((t) => t.id)) + 1 : 1;
+        toolsData.push({
+          id: newId,
+          category: document.getElementById('newToolCategory').value,
+          code: document.getElementById('newToolCode').value.trim().toUpperCase(),
+          name: document.getElementById('newToolName').value.trim(),
+          qty: Math.max(1, parseInt(document.getElementById('newToolQty').value, 10) || 1),
+          note: document.getElementById('newToolNote').value.trim(),
+          checked: document.getElementById('newToolChecked').checked
+        });
+        addModal.classList.add('hidden');
+        addModal.classList.remove('flex');
+        document.getElementById('addToolForm').reset();
+        renderTools();
+        saveDraft(true);
+        showToast('Herramienta agregada');
+      });
+
+      // Guardar borrador, PDF y Limpiar
+      document.getElementById('printableSheet').addEventListener('input', (e) => {
+        if (e.target.id !== 'searchInput') saveDraft(true);
+      });
+      document.getElementById('btnSaveDraft').addEventListener('click', () => saveDraft(false));
+      document.getElementById('btnPrintPdf').addEventListener('click', () => generarPdfVectorial());
+
+      const clearModal = document.getElementById('clearModal');
+      document.getElementById('btnClearForm').addEventListener('click', () => {
+        clearModal.classList.remove('hidden');
+        clearModal.classList.add('flex');
+      });
+      document.getElementById('btnCancelClear').addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+      });
+      document.getElementById('btnConfirmClear').addEventListener('click', () => {
+        toolsData = JSON.parse(JSON.stringify(DEFAULT_TOOLS));
+        document.getElementById('reportResponsible').value = '';
+        document.getElementById('reportProject').value = '';
+        document.getElementById('reportArea').value = 'Laboratorio de Campo y Ensayos';
+        document.getElementById('docFolio').value = 'IL-OPE-CHK-04';
+        document.getElementById('reportClient').value = '';
+        document.getElementById('generalNotes').value = '';
+        document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+        handleTechnicianChange();
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        renderTools();
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+        showToast('Checklist reiniciado');
+      });
+    }
+
+    loadDraft();
+    renderTools();
+    initEvents();
+  </script>
+</body>
+</html>
