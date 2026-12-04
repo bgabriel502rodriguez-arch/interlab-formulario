@@ -1,4 +1,4 @@
-const CACHE_NAME = 'interlab-portal-v6';
+const CACHE_NAME = 'interlab-portal-v7';
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const ASSETS = [
   "./icon-512.png",
   "./splash-bg.png",
   "./splash-bg-desktop.jpg",
+  "./splash-mobile-top.png",
+  "./splash-mobile-bottom.png",
   "./formularios/reporte_servicio_interlab.html",
   "./formularios/checklist_herramientas_interlab.html",
   "./formularios/autoclave_interlab.html",
