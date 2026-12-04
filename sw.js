@@ -1,4 +1,4 @@
-const CACHE_NAME = 'interlab-portal-v7';
+const CACHE_NAME = 'interlab-portal-v8';
 const ASSETS = [
   "./",
   "./index.html",
@@ -35,6 +35,7 @@ const ASSETS = [
   "./formularios/termocuplas_interlab.html",
   "./formularios/termohigrometro_interlab.html",
   "./formularios/termometro_ir_interlab.html",
+  "./formularios/termometro_vastago_analogo_interlab.html",
   "./formularios/termometro_vastago_interlab.html",
   "./formularios/vernier_interlab.html",
   "./formularios/viscosimetro_interlab.html"
