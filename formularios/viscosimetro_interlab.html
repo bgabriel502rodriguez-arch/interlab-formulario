@@ -1385,7 +1385,9 @@
         window.jspdf.jsPDF.prototype.__anexosPatched = true;
       }
 
-      document.addEventListener('DOMContentLoaded', () => {
+      function setupInterlabEnhancements() {
+        if (window.__interlabEnhancementsInit) return;
+        window.__interlabEnhancementsInit = true;
         applyMobileAbbreviations();
         syncCondInputsFromHidden();
         loadAnexosState();
@@ -1497,13 +1499,16 @@
             if (typeof showToast === 'function') showToast('Anexos limpiados');
           });
         }
-      });
-
-      // Also run immediately in case script runs after DOM parsed
-      if (document.readyState !== 'loading') {
-        applyMobileAbbreviations();
-        syncCondInputsFromHidden();
       }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupInterlabEnhancements);
+      } else {
+        setupInterlabEnhancements();
+      }
+      window.addEventListener('load', () => {
+        patchJsPdfSaveForAnexos();
+      });
     })();
 
   </script>
