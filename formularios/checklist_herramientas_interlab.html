@@ -423,6 +423,90 @@
 
   </main>
 
+  <!-- Segunda hoja del formulario: Anexos (Observaciones al Cliente y hasta 4 Fotos de Respaldo) -->
+  <section class="sheet hidden" id="anexosSheet" aria-label="Hoja de Anexos">
+    <!-- Encabezado oficial Interlab -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-2 mb-1">
+      <div class="flex items-center">
+        <img id="anexosLogoClone" src="" alt="INTERLAB Logo" style="height:56px;width:auto;object-fit:contain;" />
+      </div>
+      <div class="text-right text-[12px] leading-snug text-slate-900">
+        <div class="text-[14px] font-semibold">Comercial Petapa Xpress Local 12</div>
+        <div>Av. Petapa 33-77 Colonia Santa Elisa Zona 12</div>
+        <div>Tel. 5402 2199 e-mail: interlab.servicio@gmail.com</div>
+      </div>
+    </div>
+
+    <!-- Barra superior de control en pantalla -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-2 bg-slate-100 border border-slate-300 rounded-md px-3 py-2 my-2">
+      <div class="text-[11px] text-slate-700 font-medium">
+        Esta hoja se incluirá automáticamente como <strong>página adicional en el PDF</strong> mientras tenga texto o fotografías.
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnClearAnexos" type="button" class="px-2.5 py-1 text-xs font-medium rounded bg-white border border-slate-300 hover:bg-red-50 hover:text-red-700 text-slate-700 transition cursor-pointer">
+          Limpiar anexos
+        </button>
+        <button id="btnHideAnexosSheet" type="button" class="px-2.5 py-1 text-xs font-medium rounded bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer">
+          Ocultar hoja
+        </button>
+      </div>
+    </div>
+
+    <!-- Título rojo -->
+    <div class="text-center my-2">
+      <div class="text-[16px] font-bold italic tracking-wide text-[#c81e1e] uppercase">
+        ANEXOS · OBSERVACIONES Y RESPALDO FOTOGRÁFICO
+      </div>
+    </div>
+
+    <!-- Tabla de Observaciones para el Cliente -->
+    <table class="interlab-table mb-4">
+      <thead>
+        <tr>
+          <th class="section-header">OBSERVACIONES PARA EL CLIENTE</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="bg-slate-50/60 p-2">
+            <textarea id="anexosObsCliente" rows="4" class="obs-textarea w-full bg-white border border-slate-300 rounded p-2 text-xs text-slate-900" placeholder="Escriba aquí las observaciones, hallazgos, condiciones encontradas o notas técnicas dirigidas al cliente..."></textarea>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Tabla de Evidencia Fotográfica (hasta 4 fotos) -->
+    <table class="interlab-table">
+      <thead>
+        <tr>
+          <th class="section-header">EVIDENCIA FOTOGRÁFICA DE RESPALDO (MÁXIMO 4 FOTOGRAFÍAS)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="p-3 bg-white">
+            <div class="no-print flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span id="anexosPhotoCount" class="text-xs font-semibold text-slate-700">0 / 4 fotos adjuntas</span>
+              <div class="flex items-center gap-2">
+                <label id="btnAddAnexoPhotosLabel" for="anexosPhotoInput" class="px-3.5 py-1.5 text-xs font-semibold rounded bg-[#002b5c] hover:bg-blue-900 text-white transition cursor-pointer shadow-sm inline-flex items-center gap-1.5">
+                  <span>+ Adjuntar foto</span>
+                </label>
+                <input id="anexosPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+              </div>
+            </div>
+
+            <div id="anexosPhotoGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Tarjetas de fotos generadas dinámicamente -->
+            </div>
+            <div id="anexosEmptyPhotos" class="border-2 border-dashed border-slate-300 rounded-lg py-6 px-4 text-center text-xs text-slate-500">
+              No hay fotografías adjuntas todavía. Pulsa <strong>+ Adjuntar foto</strong> para agregar hasta 4 imágenes de respaldo.
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
   <!-- Modal para Agregar Nueva Herramienta -->
   <div id="addToolModal" class="no-print fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-lg shadow-xl border border-slate-300 max-w-md w-full p-5">
@@ -906,6 +990,7 @@
       const fileName = safeFolio
         ? `Checklist_Herramientas_${techCode}_${safeFolio}.pdf`
         : `Checklist_Herramientas_${techCode}.pdf`;
+      if (window.__appendInterlabAnexosToDoc) window.__appendInterlabAnexosToDoc(doc);
       doc.save(fileName);
       showToast(`PDF descargado: ${fileName}`);
     }
@@ -1072,68 +1157,6 @@
     renderTools();
     initEvents();
   </script>
-
-  <!-- Modal / Hoja de Anexos (Observaciones al Cliente y hasta 4 Fotos de Respaldo) -->
-  <div id="anexosModal" class="no-print fixed inset-0 bg-slate-950/75 hidden items-center justify-center z-50 p-2 sm:p-4 overflow-y-auto">
-    <div class="bg-white rounded-xl max-w-3xl w-full my-auto shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b-2 border-red-600">
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded bg-amber-600 font-bold text-xs">ANX</span>
-          <div>
-            <h3 class="text-sm font-bold leading-tight">Hoja de Anexos · Respaldo Técnico</h3>
-            <p class="text-[11px] text-slate-300">Se agregará automáticamente como página adicional al Generar PDF</p>
-          </div>
-        </div>
-        <button id="btnCloseAnexosTop" type="button" class="px-2.5 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">✕</button>
-      </div>
-
-      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
-        <!-- Encabezado visual de hoja de anexos -->
-        <div class="border border-slate-300 rounded-lg p-3 bg-slate-50/70">
-          <div class="flex items-center justify-between mb-1.5">
-            <label for="anexosObsCliente" class="text-xs font-bold uppercase tracking-wide text-slate-800">
-              Observaciones para el Cliente
-            </label>
-            <span class="text-[11px] text-slate-500 italic">Visible en la hoja de anexos del PDF</span>
-          </div>
-          <textarea id="anexosObsCliente" rows="4" class="w-full rounded-md border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-600" placeholder="Escriba aquí las observaciones, hallazgos, condiciones encontradas o notas técnicas dirigidas al cliente..."></textarea>
-        </div>
-
-        <!-- Evidencia fotográfica (hasta 4 fotos) -->
-        <div class="border border-slate-300 rounded-lg p-3 bg-white">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h4 class="text-xs font-bold uppercase tracking-wide text-slate-800">Evidencia Fotográfica de Respaldo</h4>
-              <p class="text-[11px] text-slate-500">Puedes adjuntar hasta 4 fotografías (se ajustan en cuadrícula 2×2 en el PDF)</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="anexosPhotoCount" class="text-xs font-semibold text-slate-600">0 / 4 fotos</span>
-              <label id="btnAddAnexoPhotosLabel" for="anexosPhotoInput" class="px-3 py-1.5 text-xs font-semibold rounded bg-[#002b5c] hover:bg-blue-900 text-white transition cursor-pointer shadow-sm inline-flex items-center gap-1.5">
-                <span>+ Adjuntar foto</span>
-              </label>
-              <input id="anexosPhotoInput" type="file" accept="image/*" multiple class="hidden" />
-            </div>
-          </div>
-
-          <div id="anexosPhotoGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- Tarjetas de fotos generadas dinámicamente -->
-          </div>
-          <div id="anexosEmptyPhotos" class="border-2 border-dashed border-slate-200 rounded-lg py-6 px-4 text-center text-xs text-slate-400">
-            No hay fotografías adjuntas todavía. Pulsa <strong>+ Adjuntar foto</strong> para agregar hasta 4 imágenes de respaldo.
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-slate-100 px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <button id="btnClearAnexos" type="button" class="px-3 py-1.5 text-xs font-medium rounded bg-white border border-slate-300 hover:bg-red-50 hover:text-red-700 text-slate-700 transition cursor-pointer">
-          Limpiar anexos
-        </button>
-        <button id="btnSaveCloseAnexos" type="button" class="px-4 py-1.5 text-xs font-semibold rounded bg-red-600 hover:bg-red-500 text-white transition cursor-pointer shadow-sm">
-          Listo y guardar anexos
-        </button>
-      </div>
-    </div>
-  </div>
 
   <script>
     /* === ABREVIATURAS AUTOMÁTICAS EN TELÉFONO, SÍMBOLOS °C/%HR Y HOJA DE ANEXOS === */
@@ -1336,151 +1359,145 @@
         });
       }
 
-      // Hook into jsPDF.prototype.save so ANY form automatically appends the Anexos page when present
-      function patchJsPdfSaveForAnexos() {
-        if (!window.jspdf || !window.jspdf.jsPDF || window.jspdf.jsPDF.prototype.__anexosPatched) return;
-        const origSave = window.jspdf.jsPDF.prototype.save;
-        window.jspdf.jsPDF.prototype.save = function (...args) {
-          try {
-            const obsText = (anexosState.obsCliente || '').trim();
-            const photos = anexosState.photos || [];
-            if (obsText || photos.length > 0) {
-              this.addPage('letter', 'portrait');
-              const pageW = this.internal.pageSize.getWidth();
-              const pageH = this.internal.pageSize.getHeight();
-              const margin = 12;
-              const contentW = pageW - margin * 2;
+      window.__appendInterlabAnexosToDoc = function(doc) {
+        try {
+          const obsEl = document.getElementById('anexosObsCliente');
+          const obsText = ((obsEl ? obsEl.value : anexosState.obsCliente) || '').trim();
+          const photos = Array.isArray(anexosState.photos) ? anexosState.photos : [];
+          if (!obsText && photos.length === 0) return;
 
-              // Encabezado oficial Interlab en la hoja de anexos
-              const logoEl = document.getElementById('interlabLogo');
-              if (logoEl && logoEl.src && logoEl.src.startsWith('data:image')) {
-                try {
-                  const fmt = logoEl.src.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-                  this.addImage(logoEl.src, fmt, margin, 8, 46, 15);
-                } catch (e) {}
-              }
-              this.setTextColor(17, 24, 39);
-              this.setFont('helvetica', 'bold');
-              this.setFontSize(9.5);
-              this.text('Comercial Petapa Xpress Local 12', pageW - margin, 12, { align: 'right' });
-              this.setFont('helvetica', 'normal');
-              this.setFontSize(8.5);
-              this.text('Av. Petapa 33-77 Colonia Santa Elisa Zona 12', pageW - margin, 16, { align: 'right' });
-              this.text('Tel. 5402 2199 e-mail: interlab.servicio@gmail.com', pageW - margin, 20, { align: 'right' });
+          doc.addPage('letter', 'portrait');
+          const pageW = doc.internal.pageSize.getWidth();
+          const pageH = doc.internal.pageSize.getHeight();
+          const margin = 12;
+          const contentW = pageW - margin * 2;
 
-              // Título de hoja de anexos
-              this.setFont('helvetica', 'bolditalic');
-              this.setFontSize(12);
-              this.setTextColor(185, 28, 28);
-              this.text('ANEXOS · OBSERVACIONES Y RESPALDO FOTOGRÁFICO', pageW / 2, 29, { align: 'center' });
+          // Encabezado oficial Interlab en la hoja de anexos
+          const logoEl = document.getElementById('interlabLogo');
+          if (logoEl && logoEl.src && logoEl.src.startsWith('data:image')) {
+            try {
+              const fmt = logoEl.src.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+              doc.addImage(logoEl.src, fmt, margin, 8, 48, 16);
+            } catch (e) {}
+          }
+          doc.setTextColor(17, 24, 39);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.text('Comercial Petapa Xpress Local 12', pageW - margin, 12.5, { align: 'right' });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.2);
+          doc.text('Av. Petapa 33-77 Colonia Santa Elisa Zona 12', pageW - margin, 17.0, { align: 'right' });
+          doc.text('Tel. 5402 2199 e-mail: interlab.servicio@gmail.com', pageW - margin, 21.2, { align: 'right' });
 
-              // Referencia de certificado/folio si existe
-              const certInp = document.querySelector('[data-field="cliente_certificado"]');
+          // Título rojo de hoja de anexos
+          doc.setFont('helvetica', 'bolditalic');
+          doc.setFontSize(12);
+          doc.setTextColor(200, 30, 30);
+          doc.text('ANEXOS · OBSERVACIONES Y RESPALDO FOTOGRÁFICO', pageW / 2, 29.5, { align: 'center' });
+
+          // Referencia de certificado/folio si existe
+          const certInp = document.querySelector('[data-field="cliente_certificado"]');
           const repInp = document.querySelector('[data-field="reporte_no"]');
           const folioInp = document.querySelector('input[value^="IL-OPE"]');
-              let refLabel = '';
-              if (certInp && certInp.value.trim()) {
-                const yy = String(new Date().getFullYear()).slice(-2);
-                const c = certInp.value.trim();
-                refLabel = `Certificado: ${/^I-.+-\d{2}$/i.test(c) ? c.toUpperCase() : `I-${c}-${yy}`}`;
-              } else if (repInp && repInp.value.trim()) {
-                refLabel = `Reporte No.: ${repInp.value.trim()}`;
-              } else if (folioInp && folioInp.value.trim()) {
-                refLabel = `Folio: ${folioInp.value.trim()}`;
-              }
-              if (refLabel) {
-                this.setFont('helvetica', 'bold');
-                this.setFontSize(9);
-                this.setTextColor(30, 41, 59);
-                this.text(refLabel, pageW - margin, 34.5, { align: 'right' });
-              }
-
-              let curY = 38;
-
-              // Bloque de Observaciones al Cliente
-              if (obsText) {
-                this.setFillColor(241, 245, 249);
-                this.setDrawColor(51, 51, 51);
-                this.setLineWidth(0.25);
-                this.rect(margin, curY, contentW, 6.5, 'FD');
-                this.setFont('helvetica', 'bolditalic');
-                this.setFontSize(9.5);
-                this.setTextColor(15, 23, 42);
-                this.text('OBSERVACIONES PARA EL CLIENTE:', margin + 2.5, curY + 4.5);
-                curY += 6.5;
-
-                this.setFont('helvetica', 'normal');
-                this.setFontSize(9.5);
-                this.setTextColor(17, 24, 39);
-                const lines = this.splitTextToSize(obsText, contentW - 5);
-                const boxH = Math.max(22, lines.length * 4.5 + 5);
-                this.rect(margin, curY, contentW, boxH);
-                this.text(lines, margin + 2.5, curY + 5);
-                curY += boxH + 6;
-              }
-
-              // Cuadrícula de hasta 4 fotos (2 columnas x 2 filas)
-              if (photos.length > 0) {
-                this.setFillColor(241, 245, 249);
-                this.setDrawColor(51, 51, 51);
-                this.setLineWidth(0.25);
-                this.rect(margin, curY, contentW, 6.5, 'FD');
-                this.setFont('helvetica', 'bolditalic');
-                this.setFontSize(9.5);
-                this.setTextColor(15, 23, 42);
-                this.text('EVIDENCIA FOTOGRÁFICA DE RESPALDO:', margin + 2.5, curY + 4.5);
-                curY += 8.5;
-
-                const gap = 5;
-                const cardW = (contentW - gap) / 2;
-                const availH = pageH - curY - 12;
-                const rowsCount = photos.length > 2 ? 2 : 1;
-                const cardH = Math.min(92, (availH - (rowsCount - 1) * gap) / rowsCount);
-                const captionH = 7;
-                const imgAreaH = cardH - captionH;
-
-                photos.slice(0, 4).forEach((photo, idx) => {
-                  const col = idx % 2;
-                  const row = Math.floor(idx / 2);
-                  const x = margin + col * (cardW + gap);
-                  const y = curY + row * (cardH + gap);
-
-                  this.setDrawColor(100, 116, 139);
-                  this.setLineWidth(0.25);
-                  this.rect(x, y, cardW, cardH);
-
-                  try {
-                    const props = this.getImageProperties(photo.dataUrl);
-                    const maxW = cardW - 4;
-                    const maxH = imgAreaH - 3;
-                    const ratio = Math.min(maxW / props.width, maxH / props.height);
-                    const drawW = props.width * ratio;
-                    const drawH = props.height * ratio;
-                    const imgX = x + (cardW - drawW) / 2;
-                    const imgY = y + (imgAreaH - drawH) / 2;
-                    this.addImage(photo.dataUrl, 'JPEG', imgX, imgY, drawW, drawH);
-                  } catch (e) {}
-
-                  this.setFillColor(248, 250, 252);
-                  this.rect(x, y + imgAreaH, cardW, captionH, 'FD');
-                  this.setFont('helvetica', 'bold');
-                  this.setFontSize(8);
-                  this.setTextColor(30, 41, 59);
-                  const cap = (photo.caption || '').trim()
-                    ? `Foto ${idx + 1}: ${photo.caption.trim()}`
-                    : `Foto ${idx + 1}`;
-                  const capShort = this.splitTextToSize(cap, cardW - 4)[0] || cap;
-                  this.text(capShort, x + 2, y + imgAreaH + 4.7);
-                });
-              }
-            }
-          } catch (err) {
-            console.error('Error agregando página de anexos:', err);
+          let refLabel = '';
+          if (certInp && certInp.value.trim()) {
+            const yy = String(new Date().getFullYear()).slice(-2);
+            const c = certInp.value.trim();
+            refLabel = `Certificado: ${/^I-.+-\d{2}$/i.test(c) ? c.toUpperCase() : `I-${c}-${yy}`}`;
+          } else if (repInp && repInp.value.trim()) {
+            refLabel = `Reporte No.: ${repInp.value.trim()}`;
+          } else if (folioInp && folioInp.value.trim()) {
+            refLabel = `Folio: ${folioInp.value.trim()}`;
           }
-          return origSave.apply(this, args);
-        };
-        window.jspdf.jsPDF.prototype.__anexosPatched = true;
-      }
+          if (refLabel) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8);
+            doc.setTextColor(30, 41, 59);
+            doc.text(refLabel, pageW - margin, 34.5, { align: 'right' });
+          }
+
+          let curY = 38;
+
+          // Bloque de Observaciones al Cliente
+          if (obsText) {
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(51, 51, 51);
+            doc.setLineWidth(0.25);
+            doc.rect(margin, curY, contentW, 6.5, 'FD');
+            doc.setFont('helvetica', 'bolditalic');
+            doc.setFontSize(9.2);
+            doc.setTextColor(17, 24, 39);
+            doc.text('OBSERVACIONES PARA EL CLIENTE:', margin + 2.5, curY + 4.5);
+            curY += 6.5;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.2);
+            doc.setTextColor(17, 24, 39);
+            const lines = doc.splitTextToSize(obsText, contentW - 5);
+            const boxH = Math.max(22, lines.length * 4.5 + 5);
+            doc.rect(margin, curY, contentW, boxH);
+            doc.text(lines, margin + 2.5, curY + 5);
+            curY += boxH + 6;
+          }
+
+          // Cuadrícula de hasta 4 fotos (2 columnas x 2 filas)
+          if (photos.length > 0) {
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(51, 51, 51);
+            doc.setLineWidth(0.25);
+            doc.rect(margin, curY, contentW, 6.5, 'FD');
+            doc.setFont('helvetica', 'bolditalic');
+            doc.setFontSize(9.2);
+            doc.setTextColor(17, 24, 39);
+            doc.text('EVIDENCIA FOTOGRÁFICA DE RESPALDO:', margin + 2.5, curY + 4.5);
+            curY += 8.5;
+
+            const gap = 5;
+            const cardW = (contentW - gap) / 2;
+            const availH = pageH - curY - 12;
+            const rowsCount = photos.length > 2 ? 2 : 1;
+            const cardH = Math.min(92, (availH - (rowsCount - 1) * gap) / rowsCount);
+            const captionH = 7;
+            const imgAreaH = cardH - captionH;
+
+            photos.slice(0, 4).forEach((photo, idx) => {
+              const col = idx % 2;
+              const row = Math.floor(idx / 2);
+              const x = margin + col * (cardW + gap);
+              const y = curY + row * (cardH + gap);
+
+              doc.setDrawColor(51, 51, 51);
+              doc.setLineWidth(0.25);
+              doc.rect(x, y, cardW, cardH);
+
+              try {
+                const props = doc.getImageProperties(photo.dataUrl);
+                const maxW = cardW - 4;
+                const maxH = imgAreaH - 3;
+                const ratio = Math.min(maxW / props.width, maxH / props.height);
+                const drawW = props.width * ratio;
+                const drawH = props.height * ratio;
+                const imgX = x + (cardW - drawW) / 2;
+                const imgY = y + (imgAreaH - drawH) / 2;
+                doc.addImage(photo.dataUrl, 'JPEG', imgX, imgY, drawW, drawH);
+              } catch (e) {}
+
+              doc.setFillColor(248, 250, 252);
+              doc.rect(x, y + imgAreaH, cardW, captionH, 'FD');
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(8);
+              doc.setTextColor(17, 24, 39);
+              const cap = (photo.caption || '').trim()
+                ? `Foto ${idx + 1}: ${photo.caption.trim()}`
+                : `Foto ${idx + 1}`;
+              const capShort = doc.splitTextToSize(cap, cardW - 4)[0] || cap;
+              doc.text(capShort, x + 2, y + imgAreaH + 4.7);
+            });
+          }
+        } catch (err) {
+          console.error('Error agregando página de anexos:', err);
+        }
+      };
 
       function setupInterlabEnhancements() {
         if (window.__interlabEnhancementsInit) return;
@@ -1488,7 +1505,6 @@
         applyMobileAbbreviations();
         syncCondInputsFromHidden();
         loadAnexosState();
-        patchJsPdfSaveForAnexos();
 
         const tInp = document.querySelector('.cond-temp-inp');
         const hInp = document.querySelector('.cond-hr-inp');
@@ -1501,6 +1517,12 @@
           btnConfirmClear.addEventListener('click', () => {
             if (tInp) tInp.value = '';
             if (hInp) hInp.value = '';
+            anexosState = { obsCliente: '', photos: [] };
+            const obsClear = document.getElementById('anexosObsCliente');
+            if (obsClear) obsClear.value = '';
+            renderAnexosPhotos();
+            saveAnexosState();
+            if (anexosSheet) anexosSheet.classList.add('hidden');
           });
         }
 
@@ -1509,31 +1531,44 @@
           btnSaveDraft.addEventListener('click', () => saveAnexosState());
         }
 
-        // Anexos modal controls
-        const anexosModal = document.getElementById('anexosModal');
-        const openAnexos = () => {
-          if (!anexosModal) return;
-          anexosModal.classList.remove('hidden');
-          anexosModal.classList.add('flex');
+        // Sincronizar logo en segunda hoja de Anexos y mostrarla automáticamente si ya tiene datos
+        const mainLogo = document.getElementById('interlabLogo');
+        const cloneLogo = document.getElementById('anexosLogoClone');
+        if (mainLogo && cloneLogo && mainLogo.src) {
+          cloneLogo.src = mainLogo.src;
+        }
+
+        const anexosSheet = document.getElementById('anexosSheet');
+        const showAnexosSheet = (scrollToIt = true) => {
+          if (!anexosSheet) return;
+          anexosSheet.classList.remove('hidden');
+          if (scrollToIt) {
+            anexosSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         };
-        const closeAnexos = () => {
-          if (!anexosModal) return;
+        const hideAnexosSheet = () => {
+          if (!anexosSheet) return;
           saveAnexosState();
-          anexosModal.classList.add('hidden');
-          anexosModal.classList.remove('flex');
+          anexosSheet.classList.add('hidden');
         };
 
+        if ((anexosState.obsCliente || '').trim() || (anexosState.photos && anexosState.photos.length > 0)) {
+          showAnexosSheet(false);
+        }
+
         const btnAnexos = document.getElementById('btnAnexos');
-        if (btnAnexos) btnAnexos.addEventListener('click', openAnexos);
-        const btnCloseTop = document.getElementById('btnCloseAnexosTop');
-        if (btnCloseTop) btnCloseTop.addEventListener('click', closeAnexos);
-        const btnSaveClose = document.getElementById('btnSaveCloseAnexos');
-        if (btnSaveClose) {
-          btnSaveClose.addEventListener('click', () => {
-            closeAnexos();
-            if (typeof showToast === 'function') showToast('Anexos guardados para el PDF');
+        if (btnAnexos) {
+          btnAnexos.addEventListener('click', () => {
+            if (!anexosSheet) return;
+            if (anexosSheet.classList.contains('hidden')) {
+              showAnexosSheet(true);
+            } else {
+              anexosSheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
           });
         }
+        const btnHideSheet = document.getElementById('btnHideAnexosSheet');
+        if (btnHideSheet) btnHideSheet.addEventListener('click', hideAnexosSheet);
 
         const obsEl = document.getElementById('anexosObsCliente');
         if (obsEl) {
@@ -1603,9 +1638,6 @@
       } else {
         setupInterlabEnhancements();
       }
-      window.addEventListener('load', () => {
-        patchJsPdfSaveForAnexos();
-      });
     })();
 
   </script>

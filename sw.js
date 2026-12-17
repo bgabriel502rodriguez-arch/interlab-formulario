@@ -1,4 +1,4 @@
-const CACHE_NAME = 'interlab-portal-v12';
+const CACHE_NAME = 'interlab-portal-v13';
 const ASSETS = [
   "./",
   "./index.html",
